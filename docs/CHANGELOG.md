@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.9+solar.4 (solar fork)
+
+- Sun shadows, including those of tilted panels, now show on the roofs while the heat map is on. They used to show only with the heat map off.
+- Opening another project now closes solar mode.
+
 ## 1.0.9+solar.3 (solar fork)
 
 - Added Duplicate to the project menu on Home. The copy keeps the shapes, history, solar site and analysis settings, and thumbnail.
