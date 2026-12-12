@@ -21,7 +21,10 @@
     <a href="https://github.com/Formsmith746/SketchForge-3D"><img alt="Fork of SketchForge" src="https://img.shields.io/badge/fork%20of-SketchForge-6b7280?logo=github"></a>
     <img alt="Local first" src="https://img.shields.io/badge/local--first-no%20account-0ea5e9">
     <img alt="Version v1.0.9+solar.5" src="https://img.shields.io/badge/version-v1.0.9%2Bsolar.5-2563eb">
+    <a href="https://solarplanner.jonesst2608.workers.dev"><img alt="Live demo" src="https://img.shields.io/badge/live-solarplanner.jonesst2608.workers.dev-f38020?logo=cloudflare&logoColor=white"></a>
   </p>
+
+  <p><strong><a href="https://solarplanner.jonesst2608.workers.dev">Try it in your browser →</a></strong></p>
 </div>
 
 ![SketchForge Solar Planner: roof heat map, placed panels, sun path and the Solar planner panel](img/screenshot-1.png)
