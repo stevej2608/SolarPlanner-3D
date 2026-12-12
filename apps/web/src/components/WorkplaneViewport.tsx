@@ -2424,6 +2424,7 @@ export function WorkplaneViewport({
   const hostRef = useRef<HTMLDivElement | null>(null);
   const threeRef = useRef<ThreeState | null>(null);
   const shapesRef = useRef(shapes);
+  const initialHomeFittedRef = useRef(false); // SOLAR: frame a large model once on open
   const alignReferenceShapesRef = useRef(alignReferenceShapes);
   const mirrorReferenceShapesRef = useRef(mirrorReferenceShapes);
   const selectedIdsRef = useRef(selectedIds);
@@ -2671,6 +2672,15 @@ export function WorkplaneViewport({
       modifierActiveRef.current,
       placementWorkplaneRef.current,
     );
+    // SOLAR: if the project's shapes arrive after the viewport mounted, frame them once.
+    // Only moves the camera when the model is too big for the usual Home view, so adding the
+    // first shape to an empty project never jumps the camera.
+    if (threeRef.current && !initialHomeFittedRef.current && shapes.length > 0) {
+      initialHomeFittedRef.current = true;
+      if (homeCameraFit(threeRef.current).distance > CAMERA_HOME.distanceTo(CAMERA_TARGET)) {
+        resetCamera(threeRef.current);
+      }
+    }
     refreshDragPreviewObjects(threeRef.current, dragRef.current);
     if (threeRef.current) {
       syncTransformOverlay(
@@ -2932,8 +2942,10 @@ export function WorkplaneViewport({
       return state.renderer.domElement.toDataURL("image/png");
     };
     perfRef.current.lastSample = performance.now();
-    resetCamera(state);
     rebuildShapes(state, shapesRef.current, renderSelectionIds(), true, false, placementWorkplaneRef.current);
+    // SOLAR: after the shapes, so a large model (a 1:100 house) opens framed whole.
+    resetCamera(state);
+    initialHomeFittedRef.current = shapesRef.current.length > 0;
 
     const animate = () => {
       state.animationId = window.requestAnimationFrame(animate);
@@ -5585,21 +5597,48 @@ function createThreeScene(host: HTMLDivElement): ThreeState {
   return state;
 }
 
+// SOLAR: Home normally sits at a fixed spot ~190 units out, which only shows part of a
+// building at 1:100. When the visible shapes are bigger than that view, back off along the
+// same direction until they all fit. Models that already fit get the usual Home view.
+const CAMERA_HOME_FIT_MARGIN = 1.15;
+
+function homeCameraFit(state: ThreeState): { position: THREE.Vector3; target: THREE.Vector3; distance: number } {
+  const defaultDistance = CAMERA_HOME.distanceTo(CAMERA_TARGET);
+  const fallback = { position: CAMERA_HOME.clone(), target: CAMERA_TARGET.clone(), distance: defaultDistance };
+  const bounds = new THREE.Box3().setFromObject(state.shapeLayer);
+  if (bounds.isEmpty()) return fallback;
+  const sphere = bounds.getBoundingSphere(new THREE.Sphere());
+  const canvas = state.renderer.domElement;
+  const aspect = canvas.clientWidth / Math.max(1, canvas.clientHeight) || 1;
+  const halfFov = THREE.MathUtils.degToRad(CAMERA_FOV / 2);
+  // The narrower of the vertical and horizontal fields of view decides what fits.
+  const fitHalfAngle = Math.min(halfFov, Math.atan(Math.tan(halfFov) * aspect));
+  const needed = (sphere.radius * CAMERA_HOME_FIT_MARGIN) / Math.sin(fitHalfAngle);
+  if (needed <= defaultDistance) return fallback;
+  const target = sphere.center.clone();
+  target.y = clamp(target.y, CAMERA_MIN_TARGET_Y, CAMERA_MAX_TARGET_Y);
+  const distance = clamp(needed, defaultDistance, 4200);
+  const direction = CAMERA_HOME.clone().sub(CAMERA_TARGET).normalize();
+  return { position: target.clone().addScaledVector(direction, distance), target, distance };
+}
+
 function resetCamera(state: ThreeState) {
+  const home = homeCameraFit(state);
   state.camera.up.set(0, 1, 0);
-  state.camera.position.copy(CAMERA_HOME);
-  state.controls.target.copy(CAMERA_TARGET);
+  state.camera.position.copy(home.position);
+  state.controls.target.copy(home.target);
   if (state.camera instanceof THREE.OrthographicCamera) {
     state.camera.zoom = 1;
-    const distance = CAMERA_HOME.distanceTo(CAMERA_TARGET);
+    const distance = home.distance;
     const halfHeight = distance * Math.tan(THREE.MathUtils.degToRad(CAMERA_FOV / 2));
     const canvas = state.renderer.domElement;
     updateOrthographicFrustum(state.camera, canvas.clientWidth / Math.max(1, canvas.clientHeight), halfHeight);
   } else {
     state.camera.zoom = 1;
   }
-  state.camera.lookAt(CAMERA_TARGET);
+  state.camera.lookAt(home.target);
   state.camera.updateProjectionMatrix();
+  fitCameraNearPlane(state.camera, home.distance);
   state.controls.update();
 }
 
