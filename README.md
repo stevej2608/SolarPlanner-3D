@@ -2,13 +2,13 @@
   <table>
     <tr>
       <td width="145" align="center">
-        <img src="https://sketchforge3d.com/assets/sketchforge/sketchforge-logo-transparent.png" width="120" alt="SketchForge logo">
+        <img src="apps/web/public/assets/sketchforge/sketchforge-logo-transparent.png" width="120" alt="SketchForge Solar Planner logo">
       </td>
       <td>
-        <h1 align="right">SketchForge</h1>
-        <h3 align="right">A local-first 3D design editor that runs in your browser.</h3>
+        <h1 align="right">SketchForge Solar Planner</h1>
+        <h3 align="right">Sun, shade and solar panel yield for your buildings, in the browser.</h3>
         <p align="right">
-          Build shapes, cut holes, group parts, import STL files, and export models without accounts, cloud lock-in, or heavyweight CAD setup.
+          Model a house in 3D, see where the sun falls through the day and the year, find the best roof faces, place panels and get monthly kWh, all without an account or a cloud service.
         </p>
       </td>
     </tr>
@@ -16,43 +16,85 @@
 
   <p>
     <a href="LICENSE"><img alt="GNU AGPLv3 license" src="https://img.shields.io/badge/license-AGPLv3-663399"></a>
-    <a href="https://github.com/Formsmith746/SketchForge-3D/stargazers"><img alt="Star SketchForge on GitHub" src="https://img.shields.io/github/stars/Formsmith746/SketchForge-3D?style=flat&logo=github"></a>
-    <a href="https://github.com/sponsors/Formsmith746"><img alt="Sponsor SketchForge on GitHub" src="https://img.shields.io/badge/GitHub-Sponsor-ea4aaa?logo=githubsponsors&logoColor=white"></a>
+    <a href="https://github.com/stevej2608/SolarPlanner-3D/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/stevej2608/SolarPlanner-3D/actions/workflows/ci.yml/badge.svg?branch=stj-dev"></a>
+    <a href="https://github.com/stevej2608/SolarPlanner-3D/stargazers"><img alt="Star SolarPlanner on GitHub" src="https://img.shields.io/github/stars/stevej2608/SolarPlanner-3D?style=flat&logo=github"></a>
+    <a href="https://github.com/Formsmith746/SketchForge-3D"><img alt="Fork of SketchForge" src="https://img.shields.io/badge/fork%20of-SketchForge-6b7280?logo=github"></a>
     <img alt="Local first" src="https://img.shields.io/badge/local--first-no%20account-0ea5e9">
     <img alt="Version v1.0.9+solar.2" src="https://img.shields.io/badge/version-v1.0.9%2Bsolar.2-2563eb">
   </p>
 </div>
 
-![SketchForge editor showing a selected model on the workplane](https://sketchforge3d.com/assets/landing/editor-phone-stand.png)
+![SketchForge Solar Planner: roof heat map, placed panels, sun path and the Solar planner panel](img/screenshot-1.png)
 
-## Why SketchForge
+## Why SketchForge Solar Planner
 
-SketchForge is a lightweight CAD-style workspace for people who want to sketch, cut, and export 3D models quickly.
+Before you buy solar panels you want to know three things: which parts of the roof get the sun, what the trees, chimneys and neighbouring buildings take away, and how many kWh a given layout will make each month.
 
-It is built for the satisfying loop: drop a shape, resize it, rotate it, make another shape a hole, group the result, import an STL if primitives are not enough, and export the finished model.
+SketchForge Solar Planner answers those questions with a 3D model of your own site. Block out the house and its surroundings, set the location and which way is north, and the planner traces the sun across every roof face for every month of the year. You then place panels where the sun is and read off the yield.
 
-No login. No server project storage. No heavyweight CAD install just to make a useful part.
+It runs in the browser, keeps projects on your own machine, and needs no login.
 
-## What It Does
+## Solar Features
 
-- **Local-first projects** - designs live in browser storage with generated project thumbnails.
-- **Real 3D workplane** - grid, camera controls, snap settings, transform handles, outlines, and inspector controls.
-- **Primitive shape library** - boxes, cylinders, spheres, cones, pyramids, wedges, text, roofs, half spheres, torus shapes, tubes, and more.
-- **Solid and hole workflow** - turn shapes into cutters and group them into final geometry.
-- **Boolean Intersection** - keep only the geometry where selected solid and hole shapes overlap.
-- **Reversible edge tools** - chamfer and fillet selected CAD edges, with history controls for removing applied edge features.
-- **Rotated solid edge treatment** - chamfer and fillet preserve analytic box topology after one-, two-, or three-axis rotations.
-- **STL import** - bring outside models into the same workspace as primitives.
-- **STL, OBJ, and STEP workflows** - export selected objects or the whole scene, and round-trip exact STEP/B-Rep geometry.
-- **Fast browser stack** - Next.js, React, TypeScript, Three.js, and Manifold/CSG geometry tooling.
+### Site and sun
+- **Your location**: latitude, longitude, time zone and the north angle are saved with the project.
+- **Live sun and shadows**: a time bar with month buttons, sunrise and sunset marks and play controls moves the sun and casts real shadows across the model.
+- **Sun-path chart**: the sun's track for the chosen month, with its altitude and azimuth.
+- **Compass on the ground** to check the model is the right way round.
+- **1:100 architectural scale** so you can model in metres.
 
-### Camera projection shortcut
+### Roof analysis
+- **Analyse roof** finds the flat faces of every shape, imported STL models included, and gives each one its tilt, direction and area.
+- **Shading by ray tracing**: sun positions and sky directions are traced against the whole scene in a background worker. Trees, chimneys and other buildings all cast shade.
+- **Heat map** over every roof face, for the year or a single month.
+- **Monthly kWh/m² chart and table** per face, shaded against unshaded.
+- **Your choices are kept**: face names and which faces to use for panels are saved, and the analysis re-runs when you open the project again.
 
-Press **O** in the editor to switch between perspective and orthographic projection. The current view direction and framing are preserved when switching.
+### Panels
+- **Panel library**: built-in starter types, plus your own types you can clone, rename and edit (watts, efficiency, size).
+- **Place panels**: click a face to add a panel, drag to fill an area, or fill a whole face. Panels keep a set distance from the edges of the face.
+- **Inclined panels** on tilt frames, 0 to 60° from the roof, leaning down, up, east or west. Fill leaves a row gap so one row doesn't shade the next on the shortest day.
+- **Shading per panel**, traced from each panel's own surface and angle.
+
+### Yield and best angle
+- **Annual and monthly yield**: kWh, kWp, kWh/kWp and shading loss, with a chart and a table per roof face.
+- **Best angle with shading**: tries every tilt and direction in 5° steps for the selected panels or face, for the year, winter, summer or months you pick. It shows whether the morning or afternoon sun is stronger, the best angle month by month, and what a seasonal angle would add.
+- **CSV export** of the monthly figures.
+
+## A Typical Session
+
+1. Create a project and set the scale to **1:100 (architectural, m)**.
+2. Block out the house, roof, neighbouring buildings and trees with boxes, wedges, roofs and cones, or import an STL.
+3. Open the solar planner with the sun button in the toolbar's **Manage** group, then set the site's location and north angle.
+4. Scrub the time bar to watch the shadows, then press **Analyse roof** to get the heat map and monthly kWh/m² for each face.
+5. Choose a panel type and place panels on the best faces. Use **Best angle** to decide on tilt frames.
+6. Read the yield, and export it to CSV.
+
+Everything is saved in the project, including the climate data, so you can reopen it offline.
+
+## How the Numbers Are Worked Out
+
+- **Climate**: monthly averages from [NASA POWER](https://power.larc.nasa.gov/), fetched once for the site and then saved in the project. A clear-sky model or your own CSV can be used instead.
+- **Sun position and light on a tilted surface**: the NOAA solar-position equations, a clear-sky profile scaled to each month's measured sunshine, and beam, sky and ground-reflected light on each face.
+- **Losses**: panel temperature, reflection off the glass, and 14% system losses by default.
+- **Checked against PVGIS**: the test suite compares results with the EU's PVGIS service for reference sites.
+
+The figures are estimates for comparing roof faces and layouts. They are not a substitute for an installer's survey.
 
 ## Demo
 
-![SketchForge projects dashboard](https://sketchforge3d.com/assets/landing/project-dashboard.png)
+![Solar planner views: site and compass, per-roof monthly yield, and placed panels with the yield summary](img/solar.png)
+
+## Built on SketchForge
+
+SketchForge Solar Planner is a fork of **[SketchForge](https://github.com/Formsmith746/SketchForge-3D)**, a local-first 3D design editor by the SketchForge contributors. The solar planner is added to it as a mode. All of SketchForge's modelling tools are still here, and they are what you use to build the site:
+
+- primitive shapes (boxes, wedges, roofs, cylinders, cones and more), sketch-to-3D, and solid/hole booleans
+- transform handles, snapping, grouping, alignment, and chamfer and fillet on edges
+- STL and OBJ import and export, exact STEP round-trips, and `.skf` project files that open in either app
+- projects kept in browser storage, plus an optional shared project library when hosted with Docker
+
+SketchForge and SketchForge Solar Planner can be installed side by side on the same machine. For the full modelling guide, and to support the original project, see the [SketchForge repository](https://github.com/Formsmith746/SketchForge-3D).
 
 ## Getting Started
 
