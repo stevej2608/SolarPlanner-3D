@@ -8,6 +8,8 @@ import type { FaceGrid } from "@/lib/solar/shading";
 // Draws the irradiation heat map over the analysed roof faces. Called from a
 // `// SOLAR:` hook in WorkplaneViewport.tsx. Each face is a copy of its own
 // triangles, nudged off the roof, textured with one pixel per sample cell.
+// A shadow-only copy on top darkens it where the sun's live shadows fall,
+// since the unlit heat map colours would otherwise hide them.
 
 export type SolarHeatMapFace = {
   id: number;
@@ -26,6 +28,10 @@ export type SolarHeatMap = {
 };
 
 const GROUP_NAME = "SolarHeatMap";
+/** Darkness of a full shadow on the heat map, at full sun. */
+const SHADOW_OPACITY = 0.45;
+/** The key light's intensity at full sun (see `applySolarSun`). */
+const FULL_SUN_INTENSITY = 3.4;
 
 export function applySolarHeatMap(scene: THREE.Scene, heatMap: SolarHeatMap | null) {
   const old = scene.getObjectByName(GROUP_NAME);
@@ -47,7 +53,8 @@ export function applySolarHeatMap(scene: THREE.Scene, heatMap: SolarHeatMap | nu
   group.name = GROUP_NAME;
   group.renderOrder = 2;
   for (const face of heatMap.faces) {
-    group.add(faceMesh(face, heatMap.lift));
+    const mesh = faceMesh(face, heatMap.lift);
+    group.add(mesh, shadowMesh(mesh.geometry));
     if (face.selected) group.add(faceOutline(face, heatMap.lift));
   }
   scene.add(group);
@@ -102,6 +109,44 @@ function faceMesh(face: SolarHeatMapFace, lift: number) {
   mesh.userData.solarFaceId = face.id;
   mesh.renderOrder = 2;
   return mesh;
+}
+
+/**
+ * Shows only the sun's shadow, over the heat map. It fades with the sun, as the
+ * lit roofs do, so the heat map stays readable at dawn, dusk and night.
+ */
+function shadowMesh(geometry: THREE.BufferGeometry) {
+  // The shadow lookup's normal bias needs normals; the heat map ignores them.
+  geometry.computeVertexNormals();
+  const material = new THREE.ShadowMaterial({
+    opacity: SHADOW_OPACITY,
+    side: THREE.FrontSide,
+    polygonOffset: true,
+    polygonOffsetFactor: 0,
+    polygonOffsetUnits: -3,
+    depthWrite: false,
+  });
+  const mesh = new THREE.Mesh(geometry, material);
+  mesh.name = "SolarHeatMapShadow";
+  mesh.receiveShadow = true;
+  mesh.renderOrder = 3;
+  let sun: THREE.DirectionalLight | undefined;
+  mesh.onBeforeRender = (_renderer, scene) => {
+    sun ??= findShadowLight(scene);
+    const strength = sun ? Math.min(1, sun.intensity / FULL_SUN_INTENSITY) : 0;
+    material.opacity = SHADOW_OPACITY * strength;
+  };
+  return mesh;
+}
+
+function findShadowLight(scene: THREE.Object3D) {
+  let light: THREE.DirectionalLight | undefined;
+  scene.traverse((child) => {
+    if (!light && (child as THREE.DirectionalLight).isDirectionalLight && (child as THREE.DirectionalLight).castShadow) {
+      light = child as THREE.DirectionalLight;
+    }
+  });
+  return light;
 }
 
 function faceOutline(face: SolarHeatMapFace, lift: number) {
