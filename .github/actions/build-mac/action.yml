@@ -78,7 +78,7 @@ runs:
               throw new Error("APPLE_API_KEY must be a .p8 path, key contents, or base64-encoded key contents.");
             }
             fs.writeFileSync(output, decoded, { mode: 0o600 });
-            NODE
+        NODE
           fi
         fi
         npm run desktop:dist -- --publish never --mac --${{ inputs.arch }} \
