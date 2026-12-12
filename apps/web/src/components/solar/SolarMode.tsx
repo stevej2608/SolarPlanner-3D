@@ -31,7 +31,7 @@ import {
 } from "@/lib/solar/panelMount";
 import { defaultPanelTypeId, findPanelType, panelLibrary, projectPanelTypes, type PanelType } from "@/lib/solar/panelTypes";
 import { angleReport, gridTotals, mountOptions, seasonMonths, type Season } from "@/lib/solar/bestAngle";
-import { analysedFaces, arrayYield, arrayYieldCsv, optimalOrientation, panelFaceIndex, placedPanels, tracedShadingFactors } from "@/lib/solar/panelYield";
+import { analysedFaces, arrayYield, arrayYieldCsv, optimalOrientation, panelFaceIndex, panelOccluders, panelPoseKey, panelsThatCouldShade, placedPanels, sceneForPanel, tracedShadingFactors } from "@/lib/solar/panelYield";
 import { buildRayScene } from "@/lib/solar/rayScene";
 import { analysisInputsKey, isSavableClimate, sameSavedAnalysis, savedSurfaceChoices, surfaceChoicesFromSaved, type SavedSolarAnalysis } from "@/lib/solar/projectData";
 import { cellValues, valueRange, type ShadingResult } from "@/lib/solar/shading";
@@ -125,19 +125,25 @@ function sceneShapes(shapes: WorkplaneShape[]) {
   return shapes.filter((shape) => !shape.solarPanel);
 }
 
+/** A shape's triangles in world space (flat, non-indexed). */
+function shapePositions(shape: WorkplaneShape): ArrayLike<number> {
+  const geometry = buildShapeWorldGeometry(shape);
+  const array = geometry.getAttribute("position")?.array ?? [];
+  geometry.dispose();
+  return array;
+}
+
 /** One triangle soup of every visible, solid shape (holes, hidden shapes and panels left out). */
 function scenePositions(shapes: WorkplaneShape[]): Float32Array {
   const parts: ArrayLike<number>[] = [];
   let length = 0;
   for (const shape of shapes) {
     if (shape.hidden || shape.hole || shape.solarPanel) continue;
-    const geometry = buildShapeWorldGeometry(shape);
-    const array = geometry.getAttribute("position")?.array;
-    if (array && array.length) {
+    const array = shapePositions(shape);
+    if (array.length) {
       parts.push(array);
       length += array.length;
     }
-    geometry.dispose();
   }
   const out = new Float32Array(length);
   let offset = 0;
@@ -629,6 +635,10 @@ export function SolarMode({ workspace, shapes, selectedIds, onSiteChange, onPane
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [sceneVersionNumber],
   );
+  // Panels shade each other too: one small scene of every panel's triangles, tagged by panel,
+  // rebuilt whenever a panel changes. Same order as `panels` (both skip hidden panels).
+  const visiblePanelShapes = useMemo(() => panelShapes.filter((shape) => !shape.hidden), [panelShapes]);
+  const occluders = useMemo(() => panelOccluders(visiblePanelShapes.map(shapePositions)), [visiblePanelShapes]);
   const shadingCache = useRef<{ base: string; factors: Map<string, number[]> }>({ base: "", factors: new Map() });
   const panelShading = useMemo(() => {
     if (!samples) return undefined;
@@ -636,17 +646,21 @@ export function SolarMode({ workspace, shapes, selectedIds, onSiteChange, onPane
     if (shadingCache.current.base !== base) shadingCache.current = { base, factors: new Map() };
     const cache = shadingCache.current.factors;
     const out = new Map<string, number[]>();
-    for (const panel of panels) {
-      const key = [...panel.centre, ...panel.normal].map((v) => v.toFixed(4)).join(",") + `|${panel.width.toFixed(4)}|${panel.depth.toFixed(4)}`;
+    const poseKeys = panels.map(panelPoseKey);
+    panels.forEach((panel, index) => {
+      // Keyed by this panel's pose and those of the panels that could shade it, so moving a
+      // panel re-traces only the panels it could shade (and itself).
+      const shaders = panelsThatCouldShade(panels, occluders, index, metresPerUnit).map((other) => poseKeys[other]).sort();
+      const key = `${poseKeys[index]}#${shaders.join(";")}`;
       let factors = cache.get(key);
       if (!factors) {
-        factors = tracedShadingFactors(shadowScene, panel, samples, site.northAngleDeg, metresPerUnit);
+        factors = tracedShadingFactors(sceneForPanel(shadowScene, occluders, index), panel, samples, site.northAngleDeg, metresPerUnit);
         cache.set(key, factors);
       }
       out.set(panel.id, factors);
-    }
+    });
     return out;
-  }, [samples, panels, shadowScene, sceneVersionNumber, site.northAngleDeg, metresPerUnit, climate, latitude, longitude]);
+  }, [samples, panels, occluders, shadowScene, sceneVersionNumber, site.northAngleDeg, metresPerUnit, climate, latitude, longitude]);
   const yieldResult = useMemo(
     () => (samples ? arrayYield(panels, panelTypes, samples, faces, { metresPerUnit, maxHeightM: 1.5, panelShading }) : null),
     [samples, panels, panelTypes, faces, metresPerUnit, panelShading],

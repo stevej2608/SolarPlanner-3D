@@ -39,5 +39,5 @@ Session 9e, committed as `0be1844` on `stj-dev` (2026-12-11). Each placed panel'
 
 ## For later phases
 
-- **Panel-on-panel shading.** Rows of tilted panels can shade each other in winter. Adding the panels' wedges to `shadowScene` (excluding each panel's own triangles) would cover it.
+- **Panel-on-panel shading: done (2026-12-12).** `panelOccluders` puts every panel's triangles in one small `RayScene`, each triangle tagged with its panel. `sceneForPanel` joins it to the building, leaving out the panel being traced. Shade rays only go upward, so `panelsThatCouldShade` lists the panels with a part above a panel's lowest sample point. A panel's cache key holds those panels' poses, so moving one panel re-traces only the panels it could shade. Flat rows at one height are unchanged (fixture: 4,383 kWh both ways). A panel 0.5 m under another drops from 9.52 to 4.26 (sum of the monthly factors). The heat map and best angle still leave the panels out.
 - **Large models.** Building the BVH on the main thread could hitch on big imported meshes. If so, move it and the tracing into a worker, as `solarShading.worker.ts` does.

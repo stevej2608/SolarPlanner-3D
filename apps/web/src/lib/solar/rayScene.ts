@@ -9,11 +9,18 @@ export type RayScene = {
   triangleCount: number;
   /** Diagonal of the whole scene's bounds, model units. */
   size: number;
-  /** True when the ray from (o) along unit (d) hits any triangle closer than `maxDistance` (two-sided). */
-  occluded(ox: number, oy: number, oz: number, dx: number, dy: number, dz: number, maxDistance?: number): boolean;
+  /**
+   * True when the ray from (o) along unit (d) hits any triangle closer than `maxDistance` (two-sided).
+   * Triangles whose owner (see `buildRayScene`) is `skipOwner` are ignored.
+   */
+  occluded(ox: number, oy: number, oz: number, dx: number, dy: number, dz: number, maxDistance?: number, skipOwner?: number): boolean;
 };
 
-export function buildRayScene(positions: ArrayLike<number>): RayScene {
+/**
+ * `owners`, if given, tags each triangle with a number (e.g. the panel it belongs to), so a ray
+ * can ignore one owner's triangles: a panel doesn't shade itself.
+ */
+export function buildRayScene(positions: ArrayLike<number>, owners?: ArrayLike<number>): RayScene {
   const triangleCount = Math.floor(positions.length / 9);
   // Triangle data in a compact layout: a, e1 = b − a, e2 = c − a.
   const tri = new Float64Array(triangleCount * 9);
@@ -86,7 +93,9 @@ export function buildRayScene(positions: ArrayLike<number>): RayScene {
   const stack = new Int32Array(128);
   const epsilon = Math.max(size * 1e-7, 1e-9);
 
-  function occluded(ox: number, oy: number, oz: number, dx: number, dy: number, dz: number, maxDistance = Infinity): boolean {
+  const owner = owners ? Int32Array.from(owners) : null;
+
+  function occluded(ox: number, oy: number, oz: number, dx: number, dy: number, dz: number, maxDistance = Infinity, skipOwner = -1): boolean {
     if (triangleCount === 0) return false;
     const ix = 1 / dx, iy = 1 / dy, iz = 1 / dz;
     let top = 0;
@@ -112,6 +121,7 @@ export function buildRayScene(positions: ArrayLike<number>): RayScene {
       }
       const start = nodeChild[node];
       for (let i = start; i < start + count; i += 1) {
+        if (owner && owner[order[i]] === skipOwner) continue;
         const o = order[i] * 9;
         const e1x = tri[o + 3], e1y = tri[o + 4], e1z = tri[o + 5];
         const e2x = tri[o + 6], e2y = tri[o + 7], e2z = tri[o + 8];
@@ -133,4 +143,23 @@ export function buildRayScene(positions: ArrayLike<number>): RayScene {
   }
 
   return { triangleCount, size, occluded };
+}
+
+/** A scene that blocks a ray when either `a` or `b` does. `skipOwner` applies to `b` only. */
+export function unionScenes(a: RayScene, b: RayScene): RayScene {
+  return {
+    triangleCount: a.triangleCount + b.triangleCount,
+    size: Math.max(a.size, b.size),
+    occluded: (ox, oy, oz, dx, dy, dz, maxDistance, skipOwner) =>
+      a.occluded(ox, oy, oz, dx, dy, dz, maxDistance) || b.occluded(ox, oy, oz, dx, dy, dz, maxDistance, skipOwner),
+  };
+}
+
+/** `scene` with one owner's triangles left out. */
+export function sceneWithout(scene: RayScene, skipOwner: number): RayScene {
+  return {
+    triangleCount: scene.triangleCount,
+    size: scene.size,
+    occluded: (ox, oy, oz, dx, dy, dz, maxDistance) => scene.occluded(ox, oy, oz, dx, dy, dz, maxDistance, skipOwner),
+  };
 }

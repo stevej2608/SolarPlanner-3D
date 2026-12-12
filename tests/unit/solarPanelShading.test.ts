@@ -7,7 +7,7 @@ import { clearSkyClimate, yearSkySamples, type MonthlyClimate } from "@/lib/sola
 import { panelPose, type FaceFrame } from "@/lib/solar/panelLayout";
 import { facingAxis, mountSpec, mountedPanelShape } from "@/lib/solar/panelMount";
 import { BUILT_IN_PANEL_TYPES, panelLibrary } from "@/lib/solar/panelTypes";
-import { analysedFaces, arrayYield, panelSamplePoints, placedPanels, tracedShadingFactors } from "@/lib/solar/panelYield";
+import { analysedFaces, arrayYield, panelOccluders, panelSamplePoints, panelsThatCouldShade, placedPanels, sceneForPanel, tracedShadingFactors } from "@/lib/solar/panelYield";
 import { analyseRoofShading } from "@/lib/solar/shading";
 import { buildRayScene } from "@/lib/solar/rayScene";
 
@@ -107,4 +107,46 @@ describe("traced panel shading", () => {
     // Cheap enough to do on the main thread, a panel at a time.
     expect(perPanelMs).toBeLessThan(100);
   }, 60_000); // Under 1 s locally, but about 18 s on the slower CI runners.
+});
+
+describe("panel-on-panel shading", () => {
+  const roofOnly = () => buildRayScene(Float32Array.from([-10, 0, -10, -10, 0, 10, 10, 0, 10, -10, 0, -10, 10, 0, 10, 10, 0, -10]));
+  const flatPanel = (id: string, cu: number, cv: number) => {
+    const spec = mountSpec(PANEL, "portrait", { tiltDeg: 0, facing: "downslope" }, facingAxis(flatFrame, "downslope", LONDON, 0), 1, 0.3, 0);
+    return mountedPanelShape(flatFrame, { cu, cv, w: spec.w, h: spec.h }, spec, { id, name: id, colour: "#000", panelTypeId: PANEL.id, metresPerUnit: 1 });
+  };
+  const positionsOf = (shape: ReturnType<typeof flatPanel>) => buildShapeWorldGeometry(shape).getAttribute("position").array;
+  const total = (factors: number[]) => factors.reduce((sum, f) => sum + f, 0);
+
+  it("doesn't shade a panel with its own frame", () => {
+    const scene = roofOnly();
+    const shape = flatPanel("a", 0, 0);
+    const pose = panelPose(shape, 0);
+    const occluders = panelOccluders([positionsOf(shape)]);
+    expect(tracedShadingFactors(sceneForPanel(scene, occluders, 0), pose, london, 0, 1)).toEqual(tracedShadingFactors(scene, pose, london, 0, 1));
+  });
+
+  it("shades a panel under another one, and not the one on top", () => {
+    const scene = roofOnly();
+    const low = flatPanel("low", 0, 0);
+    const high = { ...flatPanel("high", 0, 0), elevation: 0.5 };
+    const poses = [panelPose(low, 0), panelPose(high, 0)];
+    const occluders = panelOccluders([positionsOf(low), positionsOf(high)]);
+    const lowAlone = tracedShadingFactors(scene, poses[0], london, 0, 1);
+    const lowShaded = tracedShadingFactors(sceneForPanel(scene, occluders, 0), poses[0], london, 0, 1);
+    const highShaded = tracedShadingFactors(sceneForPanel(scene, occluders, 1), poses[1], london, 0, 1);
+    expect(total(lowAlone)).toBeCloseTo(12, 3);
+    // 0.5 m under another panel: the sky and the high sun are mostly gone.
+    expect(total(lowShaded)).toBeLessThan(total(lowAlone) * 0.85);
+    expect(total(highShaded)).toBeCloseTo(12, 3);
+    expect(panelsThatCouldShade(poses, occluders, 0, 1)).toEqual([1]);
+    expect(panelsThatCouldShade(poses, occluders, 1, 1)).toEqual([]);
+  });
+
+  it("knows flat panels side by side can't shade each other", () => {
+    const a = flatPanel("a", 0, 0);
+    const b = flatPanel("b", 3, 0);
+    const occluders = panelOccluders([positionsOf(a), positionsOf(b)]);
+    expect(panelsThatCouldShade([panelPose(a, 0), panelPose(b, 0)], occluders, 0, 1)).toEqual([]);
+  });
 });

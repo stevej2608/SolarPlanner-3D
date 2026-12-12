@@ -13,7 +13,7 @@ import { findPanelType, type PanelType } from "./panelTypes";
 import { faceOutline, frameOf, heightAbovePlane, panelPose, pointInOutline, poseRectOnFrame, rectContains, toPlane, type FaceOutline, type PanelPose, type PanelRect } from "./panelLayout";
 import type { Vec3 } from "./planarFaces";
 import { pvYield } from "./pvYield";
-import type { RayScene } from "./rayScene";
+import { buildRayScene, sceneWithout, unionScenes, type RayScene } from "./rayScene";
 import type { FaceShading } from "./shading";
 import { compassPoint } from "./surfaces";
 import { MONTH_NAMES } from "./sunView";
@@ -146,7 +146,7 @@ export function panelSamplePoints(pose: PanelPose, metresPerUnit: number): Vec3[
 
 /**
  * Shaded ÷ unshaded irradiation per month on the panel's own plane, traced from points on its
- * top against `scene` (which should leave the panels out). 1 where the plane gets nothing.
+ * top against `scene` (the building, plus the other panels: see `sceneForPanel`). 1 where the plane gets nothing.
  */
 export function tracedShadingFactors(
   scene: RayScene,
@@ -159,6 +159,53 @@ export function tracedShadingFactors(
   const exposure = measureExposure(scene, panelSamplePoints(pose, metresPerUnit), months, northAngleDeg, skyRays);
   const plane = planeExposure(exposure, months, { tiltDeg: pose.tiltDeg, azimuthDeg: pose.azimuthDeg });
   return plane.monthly.map((shaded, m) => (plane.unshadedMonthly[m] > 0 ? Math.max(0, Math.min(1, shaded / plane.unshadedMonthly[m])) : 1));
+}
+
+/** Cache key for a panel's pose: centre, normal and size. */
+export function panelPoseKey(pose: PanelPose): string {
+  return [...pose.centre, ...pose.normal].map((v) => v.toFixed(4)).join(",") + `|${pose.width.toFixed(4)}|${pose.depth.toFixed(4)}`;
+}
+
+/** Every panel's triangles in one scene, each tagged with the panel's index, plus each panel's highest point (y). */
+export type PanelOccluders = { scene: RayScene; topY: number[] };
+
+export function panelOccluders(panelPositions: readonly ArrayLike<number>[]): PanelOccluders {
+  let length = 0;
+  for (const positions of panelPositions) length += positions.length - (positions.length % 9);
+  const all = new Float32Array(length);
+  const owners = new Int32Array(length / 9);
+  const topY: number[] = [];
+  let offset = 0;
+  panelPositions.forEach((positions, index) => {
+    const usable = positions.length - (positions.length % 9);
+    let top = -Infinity;
+    for (let i = 0; i < usable; i += 1) {
+      all[offset + i] = positions[i];
+      if (i % 3 === 1 && positions[i] > top) top = positions[i];
+    }
+    owners.fill(index, offset / 9, (offset + usable) / 9);
+    offset += usable;
+    topY.push(top);
+  });
+  return { scene: buildRayScene(all, owners), topY };
+}
+
+/**
+ * Indices of the other panels that could shade panel `index`. Shade rays (sun and sky) only go
+ * upward, so a panel shades another only if part of it is above that panel's lowest sample point.
+ */
+export function panelsThatCouldShade(poses: readonly PanelPose[], occluders: PanelOccluders, index: number, metresPerUnit: number): number[] {
+  const lowest = Math.min(...panelSamplePoints(poses[index], metresPerUnit).map((p) => p[1]));
+  const out: number[] = [];
+  occluders.topY.forEach((top, other) => {
+    if (other !== index && top > lowest) out.push(other);
+  });
+  return out;
+}
+
+/** The scene panel `index` is shaded by: the building plus every other panel. */
+export function sceneForPanel(building: RayScene, occluders: PanelOccluders, index: number): RayScene {
+  return unionScenes(building, sceneWithout(occluders.scene, index));
 }
 
 function nearestInsideCell(shading: FaceShading, a: number, b: number) {
