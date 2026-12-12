@@ -1,6 +1,6 @@
 "use client";
 
-import { Clock3, Copy, EllipsisVertical, FileUp, FolderKanban, Grid3X3, HomeIcon, List, Palette, Pencil, Plus, RefreshCw, Search, Settings, SlidersHorizontal, Trash2, X } from "lucide-react";
+import { Clock3, Copy, EllipsisVertical, Sun, FileUp, FolderKanban, Grid3X3, HomeIcon, List, Palette, Pencil, Plus, RefreshCw, Search, Settings, SlidersHorizontal, Trash2, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { SketchForgeEditor, importedShapeFromObj, importedShapeFromStl, importedShapeFromSvg } from "@/components/SketchForgeEditor";
 import ChallengesDashboard from "@/components/official/ChallengesDashboard";
@@ -116,6 +116,8 @@ const ACTIVE_CHALLENGE_TUTORIAL_STORAGE_KEY = "sketchForge.activeChallengeTutori
 const DISMISSED_UPDATE_VERSION_STORAGE_KEY = "sketchForge.dismissedUpdateVersion";
 const PROJECT_ACCENTS: DashboardProject["accent"][] = ["cyan", "green", "gold", "red"];
 const STATIC_EXPORT_BUILD = process.env.NEXT_PUBLIC_STATIC_EXPORT === "true";
+const SOLAR_DEMO_URL = "/assets/demo/solar-demo.skf";
+const SOLAR_DEMO_NAME = "Solar demo house";
 const SOURCE_CODE_URL = process.env.NEXT_PUBLIC_SOURCE_CODE_URL?.trim() || "https://github.com/stevej2608/SolarPlanner-3D";
 const EDITOR_SKELETON_MIN_DURATION_MS = 320;
 const knownProjectResourceKeys = new Map<string, Set<string>>();
@@ -993,12 +995,12 @@ export default function Home() {
     openEditor(project.id, { allowMissingFromStorage: true, challengeTutorial });
   };
 
-  const openSkfProjectFromFile = useCallback(async (file: File, sharedProject?: SharedProject, replaceProject?: DashboardProject) => {
+  const openSkfProjectFromFile = useCallback(async (file: File, sharedProject?: SharedProject, replaceProject?: DashboardProject, nameOverride?: string) => {
     setDashboardNotice(`Validating ${file.name} before opening it as a new project`);
     try {
       const restored = await importSkfProject(await file.arrayBuffer());
       const now = Date.now();
-      const created = newProject(restored.projectName, projects.length, restored.shapes.length);
+      const created = newProject(nameOverride ?? restored.projectName, projects.length, restored.shapes.length);
       const project: DashboardProject = {
         ...created,
         // Reopening a shared project refreshes its existing local copy instead of adding another one.
@@ -1026,6 +1028,19 @@ export default function Home() {
       return { ok: false, message };
     }
   }, [projects.length]);
+
+  // SOLAR: ready-made demo (house, trees, 15 panels, London site, saved climate) offered when there are no projects.
+  const openSolarDemo = useCallback(async () => {
+    setDashboardNotice("Loading the solar demo");
+    try {
+      const response = await fetch(SOLAR_DEMO_URL, { cache: "no-store" });
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const file = new File([await response.blob()], "solar-demo.skf");
+      await openSkfProjectFromFile(file, undefined, undefined, SOLAR_DEMO_NAME);
+    } catch {
+      setDashboardNotice("Could not load the solar demo");
+    }
+  }, [openSkfProjectFromFile]);
 
   const openSharedProject = useCallback(async (sharedProject: SharedProject) => {
     setDashboardNotice(`Opening shared project ${sharedProject.name}`);
@@ -1340,6 +1355,8 @@ export default function Home() {
           onDownloadFolderChange={setDownloadFolder}
           onDownloadModeChange={setDownloadMode}
           onImportFile={() => dashboardImportInputRef.current?.click()}
+          hasAnyProjects={projects.length > 0}
+          onOpenSolarDemo={() => void openSolarDemo()}
           onChallenges={() => {
             setDashboardSection("challenges");
             setDashboardNotice("");
@@ -1501,6 +1518,8 @@ function Dashboard({
   onDownloadFolderChange,
   onDownloadModeChange,
   onImportFile,
+  hasAnyProjects,
+  onOpenSolarDemo,
   onChallenges,
   onCustomization,
   onDashboardHome,
@@ -1537,6 +1556,8 @@ function Dashboard({
   onDownloadFolderChange: (value: string) => void;
   onDownloadModeChange: (value: DownloadMode) => void;
   onImportFile: () => void;
+  hasAnyProjects: boolean;
+  onOpenSolarDemo: () => void;
   onChallenges: () => void;
   onCustomization: () => void;
   onDashboardHome: () => void;
@@ -2002,8 +2023,25 @@ function Dashboard({
                 </div>
               ) : (
                 <div className="project-empty">
-                  <strong>No projects yet</strong>
-                  <span>Create a 3D design and it will appear here.</span>
+                  {hasAnyProjects ? (
+                    <>
+                      <strong>No matching projects</strong>
+                      <span>Try a different search.</span>
+                    </>
+                  ) : (
+                    <>
+                      <strong>No projects yet</strong>
+                      <span>Create a 3D design and it will appear here.</span>
+                      {/* SOLAR: one-click demo for first-time users */}
+                      <button className="project-empty-demo" type="button" onClick={onOpenSolarDemo}>
+                        <Sun size={18} />
+                        <span>
+                          <strong>Try the solar demo</strong>
+                          <small>A house with trees and 15 panels, ready to explore</small>
+                        </span>
+                      </button>
+                    </>
+                  )}
                 </div>
               )}
             </>

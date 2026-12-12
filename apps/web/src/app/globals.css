@@ -1064,6 +1064,61 @@ button {
   font-size: 18px;
 }
 
+.project-empty-demo {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 10px;
+  padding: 12px 16px;
+  text-align: left;
+  color: #263f57;
+  background: #fff8e6;
+  border: 1px solid #f2c94c;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.project-empty-demo:hover,
+.project-empty-demo:focus-visible {
+  background: #ffefc2;
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(242, 201, 76, 0.3);
+}
+
+.project-empty-demo svg {
+  color: #d99a00;
+  flex: none;
+}
+
+.project-empty-demo span {
+  display: grid;
+  gap: 2px;
+}
+
+.project-empty .project-empty-demo strong {
+  font-size: 15px;
+}
+
+.project-empty-demo small {
+  color: #6d8193;
+  font-size: 12px;
+}
+
+html[data-theme="dark"] .project-empty-demo {
+  color: #e1edf5;
+  background: #2a2716;
+  border-color: #6b5a1e;
+}
+
+html[data-theme="dark"] .project-empty-demo:hover,
+html[data-theme="dark"] .project-empty-demo:focus-visible {
+  background: #3a3418;
+}
+
+html[data-theme="dark"] .project-empty-demo small {
+  color: #9fb3c3;
+}
+
 .preview-grid {
   position: absolute;
   inset: 0;
