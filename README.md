@@ -70,6 +70,8 @@ It runs in the browser, keeps projects on your own machine, and needs no login.
 5. Choose a panel type and place panels on the best faces. Use **Best angle** to decide on tilt frames.
 6. Read the yield, and export it to CSV.
 
+The modelling tools are basic, so a more complex building is often quicker to make in a dedicated 3D design tool such as [Tinkercad](https://www.tinkercad.com) or Layerling. Export it from there as an `.stl` file and import it into the solar planner. Roof analysis finds the faces of an imported model in the same way as those of shapes drawn here.
+
 Everything is saved in the project, including the climate data, so you can reopen it offline.
 
 ## How the Numbers Are Worked Out
