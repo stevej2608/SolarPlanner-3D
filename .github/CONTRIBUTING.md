@@ -9,7 +9,7 @@ npm install
 npm run dev
 ```
 
-The app runs at `http://127.0.0.1:3000/` by default.
+The app runs at `http://127.0.0.1:3100/` by default.
 
 ## Before Opening a Pull Request
 

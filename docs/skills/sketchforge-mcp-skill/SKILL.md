@@ -15,7 +15,7 @@ Use this skill only with a local SketchForge app running in development mode.
 npm run dev
 ```
 
-2. Open an editor tab at `http://localhost:3000/?editor=1`.
+2. Open an editor tab at `http://localhost:3100/?editor=1`.
 
 3. Configure your MCP client to start the stdio server:
 

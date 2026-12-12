@@ -366,7 +366,7 @@ npm run docker:down
 
 ## Local Development
 
-Use this path if you want to edit SketchForge's code.
+Use this path if you want to edit the code.
 
 ### What You Need
 
@@ -384,7 +384,7 @@ If those commands do not work, install Node.js from the official Node.js website
 
 ### Install and Run
 
-From the SketchForge project folder:
+From the project folder (see [Download the Project](#download-the-project)):
 
 ```bash
 npm install
@@ -394,10 +394,10 @@ npm run dev
 Open:
 
 ```text
-http://127.0.0.1:3000/
+http://127.0.0.1:3100/
 ```
 
-Leave the terminal open while you use the app. To stop the development server, press `Ctrl+C` in the terminal.
+The development server uses port `3100`, like the Docker install, so it doesn't collide with a SketchForge checkout running on `3000`. Leave the terminal open while you use the app. To stop the development server, press `Ctrl+C` in the terminal.
 
 ### Useful Developer Commands
 
@@ -407,13 +407,20 @@ Run TypeScript checks:
 npm run typecheck
 ```
 
-Run tests:
+Run the unit tests, including the solar engine tests that compare against PVGIS reference data:
 
 ```bash
 npm run test
 ```
 
-Start the local SketchForge MCP bridge for editor automation:
+Run the end-to-end and performance tests:
+
+```bash
+npm run test:e2e
+npm run perf
+```
+
+Start the local MCP bridge for editor automation (see [MCP Server](#mcp-server)):
 
 ```bash
 npm run mcp:sketchforge
@@ -431,16 +438,33 @@ Build a static export:
 npm run export
 ```
 
+Run the desktop app in development, or build installers:
+
+```bash
+npm run desktop:dev
+npm run desktop:dist
+```
+
+### Where the Solar Code Lives
+
+- `apps/web/src/lib/solar/`: the solar engine, written as pure, unit-tested TypeScript. It covers sun position, irradiance, climate, yield, roof faces, shading, panels and best angle.
+- `apps/web/src/components/solar/`: the solar planner UI.
+- `tests/unit/solar*.test.ts`: the engine's tests. Test models and PVGIS and NASA POWER reference data are in `tests/fixtures/solar/`.
+- `claude/solar-plan.md`: the plan, phase by phase. `claude/phase*-summary.md` describes how each finished phase works.
+
+The SketchForge editor files are changed only at small hook points marked `// SOLAR:`. This keeps merges from upstream simple.
+
 ## Contributing
 
 Contributions are welcome. Good places to help:
 
-- editor bug fixes
-- geometry and boolean test cases
-- STL import/export edge cases
-- UI polish
-- documentation screenshots and videos
+- solar accuracy: comparisons with PVGIS, installer quotes or real generation data
+- site objects such as trees, fences and chimneys
+- inverters and strings, and seasonal trees (see the plan's later phases)
+- UI polish, screenshots and short videos
 - accessibility and performance improvements
+
+For fixes to the modelling tools themselves (shapes, booleans, STL and STEP, the editor), consider contributing to [SketchForge](https://github.com/Formsmith746/SketchForge-3D) so that both projects benefit.
 
 Read [.github/CONTRIBUTING.md](.github/CONTRIBUTING.md) before opening a pull request.
 
@@ -450,21 +474,21 @@ Please do not open public issues for security-sensitive reports. Read [.github/S
 
 ## License
 
-Copyright © 2026 SketchForge contributors.
+Copyright © 2026 SketchForge contributors and SketchForge Solar Planner contributors.
 
-SketchForge is licensed under the **GNU Affero General Public License v3.0 only** (`AGPL-3.0-only`). If you modify SketchForge and let users interact with the modified version over a network, you must offer those users the corresponding source code under the same license. See [LICENSE](LICENSE).
+SketchForge Solar Planner is a modified version of SketchForge. Like SketchForge, it is licensed under the **GNU Affero General Public License v3.0 only** (`AGPL-3.0-only`). If you modify it and let users interact with the modified version over a network, you must offer those users the corresponding source code under the same license. See [LICENSE](LICENSE).
 
-The application exposes a **Source** link in the dashboard. Operators distributing or hosting a modified build should set `NEXT_PUBLIC_SOURCE_CODE_URL` at build time to the public URL containing that build's complete corresponding source code.
+The application exposes a **Source** link in the dashboard, which points to this repository by default. Operators distributing or hosting a modified build should set `NEXT_PUBLIC_SOURCE_CODE_URL` at build time to the public URL containing that build's complete corresponding source code.
 
-## SketchForge MCP Skill
+## MCP Server
 
-SketchForge includes a local MCP server for AI clients that support MCP tools. It lets an agent inspect and control a live local editor tab: list open editors, read the scene, create/update/select objects, group/cut/separate parts, list CAD edge ids, apply chamfer or fillet, inspect errors, and capture viewport images.
+The app includes SketchForge's local MCP server for AI clients that support MCP tools. It lets an agent inspect and control a live local editor tab: list open editors, read the scene, create, update and select objects, group, cut and separate parts, list CAD edge ids, apply chamfer or fillet, inspect errors, and capture viewport images. Solar tools are not part of it yet.
 
-This is for local development only. Run SketchForge with `npm run dev`; the MCP route is disabled in production builds and Docker/static hosting.
+This is for local development only. The MCP route is disabled in production builds and in Docker or static hosting.
 
-### Start SketchForge for MCP
+### Start the App for MCP
 
-From the SketchForge project folder:
+From the project folder:
 
 ```bash
 npm install
@@ -474,7 +498,7 @@ npm run dev
 Open an editor tab:
 
 ```text
-http://127.0.0.1:3000/?editor=1
+http://127.0.0.1:3100/?editor=1
 ```
 
 The AI client starts the MCP server with:
@@ -482,6 +506,8 @@ The AI client starts the MCP server with:
 ```bash
 node scripts/sketchforge-mcp-server.mjs
 ```
+
+The server connects to `http://127.0.0.1:3100` by default. Set `SKETCHFORGE_URL` to use another address. Its tools keep their SketchForge names (`sketchforge_list_editors` and so on). If you also run SketchForge's own MCP server, register the two under different names in your client, as the example configs below do.
 
 ### Codex
 
@@ -512,17 +538,17 @@ Then add an MCP server entry to your Codex config. Use [`docs/mcp/codex-config.e
 Once installed, ask Codex:
 
 ```text
-Use $sketchforge-mcp-skill to list my open SketchForge editors and inspect the current scene.
+Use $sketchforge-mcp-skill to list my open editors and inspect the current scene.
 ```
 
 ### Claude
 
-Claude does not use Codex `SKILL.md` files, but it can use the same SketchForge MCP server. Add the server to Claude Desktop's MCP config using [`docs/mcp/claude-desktop-config.example.json`](docs/mcp/claude-desktop-config.example.json) as the template, replacing the script path with the absolute path on your machine.
+Claude does not use Codex `SKILL.md` files, but it can use the same MCP server. Add the server to Claude Desktop's MCP config using [`docs/mcp/claude-desktop-config.example.json`](docs/mcp/claude-desktop-config.example.json) as the template, replacing the script path with the absolute path on your machine.
 
 After restarting Claude Desktop, ask:
 
 ```text
-Use the SketchForge MCP tools to list open editors, inspect the scene, and modify the selected object.
+Use the solarplanner MCP tools to list open editors, inspect the scene, and modify the selected object.
 ```
 
 The main tool names are `sketchforge_list_editors`, `sketchforge_read_scene`, `sketchforge_list_objects`, `sketchforge_create_shape`, `sketchforge_update_object`, `sketchforge_list_edges`, `sketchforge_apply_edge_treatment`, and `sketchforge_capture_image`.
