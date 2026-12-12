@@ -7,6 +7,7 @@ import {
   normalizeSolarClimate,
   sameSavedAnalysis,
   savedSurfaceChoices,
+  solarModeOpen,
   surfaceChoicesFromSaved,
   type AnalysisInputs,
 } from "@/lib/solar/projectData";
@@ -159,5 +160,16 @@ describe("workspace settings", () => {
     expect("solarAnalysis" in broken).toBe(false);
     const plain = normalizeWorkspaceSettings(DEFAULT_WORKPLANE_WORKSPACE);
     expect("solarClimate" in plain || "solarAnalysis" in plain).toBe(false);
+  });
+});
+
+describe("solarModeOpen", () => {
+  it("is open only in the project it was opened in", () => {
+    expect(solarModeOpen(undefined, "a")).toBe(false);
+    expect(solarModeOpen("a", "a")).toBe(true);
+    expect(solarModeOpen("a", "b")).toBe(false);
+    expect(solarModeOpen("a", null)).toBe(false);
+    expect(solarModeOpen(null, null)).toBe(true);
+    expect(solarModeOpen(null, undefined)).toBe(true);
   });
 });

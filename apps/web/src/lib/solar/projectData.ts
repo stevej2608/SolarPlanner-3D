@@ -164,3 +164,13 @@ export function analysisInputsKey(inputs: AnalysisInputs): string {
   for (let i = 0; i < settings.length; i += 1) mix(settings.charCodeAt(i));
   return `v1-${positions.length / 3}-${hash.toString(16).padStart(8, "0")}`;
 }
+
+/**
+ * The editor stays mounted when another project opens, so solar mode remembers the project
+ * it was opened in (`openFor`; `undefined` = closed) and counts as open only in that project.
+ * Opening a different project closes it in the same render, before the old faces, heat map
+ * or analysis can show in, or be saved into, the new project.
+ */
+export function solarModeOpen(openFor: string | null | undefined, projectId: string | null | undefined): boolean {
+  return openFor !== undefined && openFor === (projectId ?? null);
+}

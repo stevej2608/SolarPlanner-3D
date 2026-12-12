@@ -7,6 +7,7 @@ import type { SolarHeatMap } from "@/components/solar/solarHeatMap";
 import type { SolarCompass } from "@/components/solar/solarCompass";
 import type { SolarPlaceController } from "@/components/solar/panelPlacer";
 import { panelNudgeNormal } from "@/lib/solar/panelLayout";
+import { solarModeOpen } from "@/lib/solar/projectData";
 import type manifoldModule from "manifold-3d";
 import type { ManifoldToplevel } from "manifold-3d";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -5531,7 +5532,12 @@ export function SketchForgeEditor({
   const [projectInteractionActive, setProjectInteractionActive] = useState(false);
   const [toolbarMode, setToolbarMode] = useState<ToolbarMode>("geometry");
   // SOLAR: solar mode flag and the sun the viewport should light the scene with
-  const [solarMode, setSolarMode] = useState(false);
+  // Solar mode belongs to the project it was opened in: opening another project closes it (the editor stays mounted)
+  const [solarModeFor, setSolarModeFor] = useState<string | null | undefined>(undefined);
+  const solarMode = solarModeOpen(solarModeFor, projectId);
+  useEffect(() => {
+    if (solarModeFor !== undefined && !solarMode) setSolarModeFor(undefined); // so going back to that project finds it closed
+  }, [solarMode, solarModeFor]);
   const [solarSun, setSolarSun] = useState<SolarSunLight | null>(null);
   const [solarHeatMap, setSolarHeatMap] = useState<SolarHeatMap | null>(null);
   const [solarCompass, setSolarCompass] = useState<SolarCompass | null>(null); // SOLAR: compass rose on the grid
@@ -9203,7 +9209,7 @@ export function SketchForgeEditor({
           setMenuOpen(false);
         }}
         solarActive={solarMode} // SOLAR:
-        onSolar={() => setSolarMode((active) => !active)}
+        onSolar={() => setSolarModeFor(solarMode ? undefined : projectId ?? null)}
         onAddShape={(shape) => {
           addShape(shape);
           setTopPanel(null);
@@ -9320,7 +9326,7 @@ export function SketchForgeEditor({
           onShapesEdit={(edit, message) => commitShapes(edit(shapesRef.current), selectedIdsRef.current, message)}
           onPlaceControllerChange={setSolarPlacer}
           onSunChange={setSolarSun}
-          onClose={() => setSolarMode(false)}
+          onClose={() => setSolarModeFor(undefined)}
         />
       ) : null}
       {edgeModifier ? (
