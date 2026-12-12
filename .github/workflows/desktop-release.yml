@@ -261,8 +261,8 @@ jobs:
             echo "Using existing draft release $TAG."
           else
             gh release create "$TAG" --draft --verify-tag \
-              --title "SketchForge $VERSION" \
-              --notes "SketchForge desktop $VERSION"
+              --title "SolarPlanner $VERSION" \
+              --notes "SolarPlanner desktop $VERSION"
           fi
 
       - name: Upload desktop packages
@@ -272,7 +272,7 @@ jobs:
         run: |
           while IFS= read -r asset; do
             case "$asset" in
-              SketchForge-*|latest.yml|latest-linux.yml|latest-mac.yml)
+              SolarPlanner-*|latest.yml|latest-linux.yml|latest-mac.yml)
                 gh release delete-asset "$TAG" "$asset" --yes
                 ;;
             esac
@@ -298,15 +298,15 @@ jobs:
             suffix="-unsigned"
           fi
           for expected in \
-            "SketchForge-Setup-$VERSION-x64.exe" \
-            "SketchForge-Setup-$VERSION-x64.exe.blockmap" \
+            "SolarPlanner-Setup-$VERSION-x64.exe" \
+            "SolarPlanner-Setup-$VERSION-x64.exe.blockmap" \
             "latest.yml" \
-            "SketchForge-$VERSION-x86_64.AppImage" \
+            "SolarPlanner-$VERSION-x86_64.AppImage" \
             "latest-linux.yml" \
-            "SketchForge-$VERSION-x64${suffix}.dmg" \
-            "SketchForge-$VERSION-x64${suffix}.zip" \
-            "SketchForge-$VERSION-arm64${suffix}.dmg" \
-            "SketchForge-$VERSION-arm64${suffix}.zip"; do
+            "SolarPlanner-$VERSION-x64${suffix}.dmg" \
+            "SolarPlanner-$VERSION-x64${suffix}.zip" \
+            "SolarPlanner-$VERSION-arm64${suffix}.dmg" \
+            "SolarPlanner-$VERSION-arm64${suffix}.zip"; do
             grep -Fxq "$expected" <<< "$names" || {
               echo "GitHub release is missing $expected" >&2
               exit 1

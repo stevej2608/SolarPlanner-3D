@@ -1,4 +1,4 @@
-export const OFFICIAL_UPDATE_GUIDE_URL = "https://github.com/Formsmith746/SketchForge-3D#update-sketchforge-later";
+export const OFFICIAL_UPDATE_GUIDE_URL = "https://github.com/stevej2608/SolarPlanner-3D#update-sketchforge-later";
 
 export type AppUpdateStatus = {
   currentVersion: string;

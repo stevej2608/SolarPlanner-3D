@@ -1,16 +1,19 @@
+# SOLAR: own compose project name so SketchForge and SolarPlanner can run side by side.
+name: solarplanner
+
 services:
-  sketchforge:
-    image: ghcr.io/formsmith746/sketchforge-3d:latest
+  solarplanner:
+    image: ghcr.io/stevej2608/solarplanner-3d:latest
     ports:
-      - "${SKETCHFORGE_PORT:-3000}:3000"
+      - "${SKETCHFORGE_PORT:-3100}:3000"
     environment:
       SKETCHFORGE_SHARED_PROJECTS_DIR: /data/projects
       SKETCHFORGE_UPDATE_TRIGGER_URL: "${SKETCHFORGE_UPDATE_TRIGGER_URL:-}"
       SKETCHFORGE_UPDATE_ADMIN_KEY: "${SKETCHFORGE_UPDATE_ADMIN_KEY:-}"
       SKETCHFORGE_UPDATE_TRIGGER_TOKEN: "${SKETCHFORGE_UPDATE_TRIGGER_TOKEN:-}"
     volumes:
-      - "${SKETCHFORGE_SHARED_PROJECTS_VOLUME:-sketchforge-shared-projects}:/data/projects"
+      - "${SKETCHFORGE_SHARED_PROJECTS_VOLUME:-solarplanner-shared-projects}:/data/projects"
     restart: unless-stopped
 
 volumes:
-  sketchforge-shared-projects:
+  solarplanner-shared-projects:

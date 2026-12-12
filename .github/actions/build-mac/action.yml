@@ -66,7 +66,7 @@ runs:
           if [[ -f "$APPLE_API_KEY_INPUT" ]]; then
             export APPLE_API_KEY="$APPLE_API_KEY_INPUT"
           else
-            export APPLE_API_KEY="$RUNNER_TEMP/sketchforge-notary-${{ inputs.arch }}.p8"
+            export APPLE_API_KEY="$RUNNER_TEMP/solarplanner-notary-${{ inputs.arch }}.p8"
             node <<'NODE'
             const fs = require("node:fs");
             const input = process.env.APPLE_API_KEY_INPUT || "";
@@ -90,8 +90,8 @@ runs:
         VERSION: ${{ inputs.version }}
       run: |
         suffix="${{ steps.signing.outputs.artifact_suffix }}"
-        test -f "dist/desktop/SketchForge-$VERSION-${{ inputs.arch }}${suffix}.dmg"
-        test -f "dist/desktop/SketchForge-$VERSION-${{ inputs.arch }}${suffix}.zip"
+        test -f "dist/desktop/SolarPlanner-$VERSION-${{ inputs.arch }}${suffix}.dmg"
+        test -f "dist/desktop/SolarPlanner-$VERSION-${{ inputs.arch }}${suffix}.zip"
         if [[ "${{ steps.signing.outputs.signing_enabled }}" == "true" ]]; then
           test -f dist/desktop/latest-mac.yml
         else
@@ -108,7 +108,7 @@ runs:
       with:
         name: ${{ inputs.artifact-name }}
         path: |
-          dist/desktop/SketchForge-*-${{ inputs.arch }}*.dmg
-          dist/desktop/SketchForge-*-${{ inputs.arch }}*.zip
+          dist/desktop/SolarPlanner-*-${{ inputs.arch }}*.dmg
+          dist/desktop/SolarPlanner-*-${{ inputs.arch }}*.zip
           dist/desktop/latest-mac-${{ inputs.arch }}.yml
         if-no-files-found: error

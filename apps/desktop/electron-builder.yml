@@ -1,5 +1,5 @@
-appId: com.sketchforge.desktop
-productName: SketchForge
+appId: com.solarplanner.desktop
+productName: SolarPlanner
 asar: true
 
 directories:
@@ -7,8 +7,8 @@ directories:
 
 publish:
   provider: github
-  owner: Formsmith746
-  repo: SketchForge-3D
+  owner: stevej2608
+  repo: SolarPlanner-3D
   releaseType: release
 
 files:

@@ -8,7 +8,7 @@ const devUrl = process.env.SKETCHFORGE_DESKTOP_DEV_URL?.trim() || "";
 // Keep the desktop origin stable. localStorage and IndexedDB are scoped to the
 // full origin (including the port), so a random port made projects appear to
 // vanish after every restart.
-const DESKTOP_PORT = Number.parseInt(process.env.SKETCHFORGE_DESKTOP_PORT || "62158", 10);
+const DESKTOP_PORT = Number.parseInt(process.env.SKETCHFORGE_DESKTOP_PORT || "62168", 10);
 
 let mainWindow = null;
 let tray = null;
@@ -377,7 +377,7 @@ if (!hasSingleInstanceLock) {
   app.on("second-instance", showMainWindow);
 
   app.whenReady().then(() => {
-    if (process.platform === "win32") app.setAppUserModelId("com.sketchforge.desktop");
+    if (process.platform === "win32") app.setAppUserModelId("com.solarplanner.desktop");
     void startDesktop();
 
     app.on("activate", () => {

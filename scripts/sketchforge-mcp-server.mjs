@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 
-const DEFAULT_BASE_URL = "http://127.0.0.1:3000";
+const DEFAULT_BASE_URL = "http://127.0.0.1:3100";
 const MCP_ROUTE = "/api/sketchforge-mcp";
 const baseUrl = process.env.SKETCHFORGE_URL || DEFAULT_BASE_URL;
 
@@ -379,7 +379,7 @@ async function handleMessage(message) {
       sendResult(id, {
         protocolVersion: params?.protocolVersion || "2024-11-05",
         capabilities: { tools: {} },
-        serverInfo: { name: "sketchforge-mcp", version: "0.1.0" },
+        serverInfo: { name: "solarplanner-mcp", version: "0.1.0" },
       });
       return;
     }
