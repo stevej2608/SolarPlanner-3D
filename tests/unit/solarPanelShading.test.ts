@@ -106,5 +106,5 @@ describe("traced panel shading", () => {
     }
     // Cheap enough to do on the main thread, a panel at a time.
     expect(perPanelMs).toBeLessThan(100);
-  });
+  }, 60_000); // Under 1 s locally, but about 18 s on the slower CI runners.
 });
