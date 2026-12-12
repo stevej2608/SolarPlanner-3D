@@ -1713,9 +1713,10 @@ function Dashboard({
   return (
     <main className="dashboard-shell">
       <header className="dashboard-topbar">
-        <a className="dashboard-brand" href="./" aria-label="SketchForge home">
+        <a className="dashboard-brand" href="./" aria-label="SketchForge - Solar home">
           <img src="/assets/sketchforge/sketchforge-logo-white.png" alt="" />
-          <span>SketchForge</span>
+          {/* SOLAR: fork branding */}
+          <span>SketchForge - Solar</span>
         </a>
         <div className="dashboard-search">
           <Search size={18} strokeWidth={2.4} />

@@ -404,7 +404,8 @@ button {
   top: 0;
   z-index: 8;
   display: grid;
-  grid-template-columns: minmax(210px, 1fr) minmax(280px, 620px) minmax(210px, 1fr);
+  /* SOLAR: 245px fits the longer "SketchForge - Solar" brand (was 210px). */
+  grid-template-columns: minmax(245px, 1fr) minmax(280px, 620px) minmax(245px, 1fr);
   gap: 28px;
   align-items: center;
   width: 100%;
