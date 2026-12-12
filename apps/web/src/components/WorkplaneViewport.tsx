@@ -209,6 +209,8 @@ type WorkplaneViewportProps = {
   solarHeatMap?: SolarHeatMap | null; // SOLAR:
   solarCompass?: SolarCompass | null; // SOLAR: compass rose on the grid
   solarPlace?: SolarPlaceController | null; // SOLAR: Place Panels mode
+  /** Called once the camera has stopped moving (orbit, zoom, pan, view cube, Home). */
+  onCameraSettled?: () => void;
 };
 
 type WorkspaceSettings = WorkplaneWorkspaceSettings;
@@ -2384,6 +2386,7 @@ export function WorkplaneViewport({
   solarHeatMap = null, // SOLAR:
   solarCompass = null, // SOLAR:
   solarPlace = null, // SOLAR:
+  onCameraSettled,
 }: WorkplaneViewportProps) {
   const [snapOpen, setSnapOpen] = useState(false);
   const [snap, setSnap] = useState<GridSize>(() => normalizeSnapGrid(initialSnap, DEFAULT_SNAP_GRID));
@@ -5112,6 +5115,28 @@ export function WorkplaneViewport({
     applySolarCompass(state.scene, solarCompass);
     state.needsRender = true;
   }, [solarCompass]);
+
+  // Tell the editor when the camera comes to rest, so the dashboard snapshot can follow the view
+  const onCameraSettledRef = useRef(onCameraSettled);
+  onCameraSettledRef.current = onCameraSettled;
+  useEffect(() => {
+    const state = threeRef.current;
+    if (!state) return;
+    let settleTimer: number | null = null;
+    const handleChange = () => {
+      if (settleTimer !== null) window.clearTimeout(settleTimer);
+      settleTimer = window.setTimeout(() => {
+        settleTimer = null;
+        onCameraSettledRef.current?.();
+      }, 400);
+    };
+    const controls = state.controls;
+    controls.addEventListener("change", handleChange);
+    return () => {
+      controls.removeEventListener("change", handleChange);
+      if (settleTimer !== null) window.clearTimeout(settleTimer);
+    };
+  }, []);
 
   // SOLAR: Place Panels mode. Pointer rays go to the placer first (capture phase); when it
   // uses an event, selection and orbiting don't see it. Its preview is drawn straight in.

@@ -97,7 +97,7 @@ import { createLocalId } from "@/lib/localIds";
 import { projectExportFileName } from "@/lib/exportNames";
 import { exportMeshesToObj } from "@/lib/objExport";
 import { rotateSketchPoints, selectedClosedSketchPoints } from "@/lib/sketchRotation";
-import { PROJECT_THUMBNAIL_IDLE_MS, projectThumbnailSceneChanged, type ProjectThumbnailSceneKey } from "@/lib/projectThumbnail";
+import { PROJECT_THUMBNAIL_IDLE_MS, projectThumbnailSceneChanged, projectThumbnailSceneFingerprint, type ProjectThumbnailSceneKey } from "@/lib/projectThumbnail";
 import { importedShapeFromObj } from "@/lib/objImport";
 import { attachProjectAsset, dedupeProjectAssets, projectAssetFromBytes, sourceFormatForFileName } from "@/lib/projectAssets";
 import { findSketchOutlineIntersection } from "@/lib/sketchProfileValidation";
@@ -5535,6 +5535,10 @@ export function SketchForgeEditor({
   const [solarHeatMap, setSolarHeatMap] = useState<SolarHeatMap | null>(null);
   const [solarCompass, setSolarCompass] = useState<SolarCompass | null>(null); // SOLAR: compass rose on the grid
   const [solarPlacer, setSolarPlacer] = useState<SolarPlaceController | null>(null);
+  // Dashboard snapshot: counts camera moves and solar overlay changes, so they refresh the snapshot too
+  const [snapshotCameraRevision, setSnapshotCameraRevision] = useState(0);
+  const snapshotViewRevisionRef = useRef(0);
+  const handleCameraSettled = useCallback(() => setSnapshotCameraRevision((revision) => revision + 1), []);
   const [sketchActive, setSketchActive] = useState(false);
   const [activeSketchWorkplane, setActiveSketchWorkplane] = useState<PlacementWorkplane>(
     () => normalizePlacementWorkplane(initialPlacementWorkplane, initialPlacementElevation),
@@ -5969,17 +5973,27 @@ export function SketchForgeEditor({
     [notice, selectedIds, shapes],
   );
 
+  // SOLAR: the sun, heat map and compass show in the snapshot, so a change to them counts as a view change
+  useEffect(() => {
+    snapshotViewRevisionRef.current += 1;
+  }, [snapshotCameraRevision, solarMode, solarSun, solarHeatMap, solarCompass]);
+
   useEffect(() => {
     const runId = projectSnapshotRunRef.current + 1;
     projectSnapshotRunRef.current = runId;
     if (!projectId || !onProjectSnapshot || typeof window === "undefined") {
       return;
     }
-    const sceneKey = { projectId, fingerprint: projectShapesFingerprint(shapes) };
-    if (lastProjectSnapshotRef.current?.projectId !== projectId || projectHydratingRef.current) {
-      lastProjectSnapshotRef.current = sceneKey;
-      return;
-    }
+    // Opening a project counts as a change, so its card shows the scene as it opened. Shapes still
+    // being hydrated are replaced before the idle delay ends, which restarts this effect.
+    const sceneKey = {
+      projectId,
+      fingerprint: projectThumbnailSceneFingerprint({
+        shapes: projectShapesFingerprint(shapes),
+        workspace: workspaceSettings,
+        view: snapshotViewRevisionRef.current,
+      }),
+    };
     if (!projectThumbnailSceneChanged(lastProjectSnapshotRef.current, sceneKey)) {
       return;
     }
@@ -6043,7 +6057,7 @@ export function SketchForgeEditor({
       if (retryTimer !== null) window.clearTimeout(retryTimer);
       if (idleId !== null && "cancelIdleCallback" in window) window.cancelIdleCallback(idleId);
     };
-  }, [onProjectSnapshot, projectId, projectInteractionActive, shapes]);
+  }, [onProjectSnapshot, projectId, projectInteractionActive, shapes, workspaceSettings, snapshotCameraRevision, solarMode, solarSun, solarHeatMap, solarCompass]);
 
   useEffect(() => {
     if (selectedShapes.length < 2) {
@@ -9287,6 +9301,7 @@ export function SketchForgeEditor({
           solarHeatMap={solarMode ? solarHeatMap : null} // SOLAR:
           solarCompass={solarMode ? solarCompass : null} // SOLAR:
           solarPlace={solarMode ? solarPlacer : null} // SOLAR: Place Panels pointer hook
+          onCameraSettled={handleCameraSettled}
           />
         )}
       </div>

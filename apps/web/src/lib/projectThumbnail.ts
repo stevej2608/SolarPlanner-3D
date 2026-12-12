@@ -22,9 +22,38 @@ export function projectThumbnailDimensions(
   };
 }
 
+/** Short, stable hash of a string (FNV-1a), so a large settings object makes a small key. */
+export function projectThumbnailHash(text: string) {
+  let hash = 0x811c9dc5;
+  for (let index = 0; index < text.length; index += 1) {
+    hash ^= text.charCodeAt(index);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return (hash >>> 0).toString(36);
+}
+
+/**
+ * What the dashboard snapshot shows: the shapes, the workspace settings (grid, theme, solar site
+ * and analysis) and a counter for view changes (camera moves, solar overlays).
+ */
+export function projectThumbnailSceneFingerprint(parts: { shapes: string; workspace: unknown; view: number }) {
+  let workspace = "";
+  try {
+    workspace = projectThumbnailHash(JSON.stringify(parts.workspace) ?? "");
+  } catch {
+    workspace = "";
+  }
+  return `${parts.shapes}|${workspace}|${parts.view}`;
+}
+
+/**
+ * A snapshot is due when the scene differs from the last one saved, and also when a project has
+ * just been opened (nothing saved for it yet in this editor), so an untouched project still gets
+ * an up-to-date card.
+ */
 export function projectThumbnailSceneChanged(
   previous: ProjectThumbnailSceneKey | null,
   current: ProjectThumbnailSceneKey,
 ) {
-  return previous?.projectId === current.projectId && previous.fingerprint !== current.fingerprint;
+  return previous?.projectId !== current.projectId || previous.fingerprint !== current.fingerprint;
 }
