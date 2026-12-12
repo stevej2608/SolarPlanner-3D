@@ -98,135 +98,143 @@ SketchForge and SketchForge Solar Planner can be installed side by side on the s
 
 ## Getting Started
 
-There are two common ways to run SketchForge. If you are not sure which one to choose, use Docker.
+There are two common ways to run SketchForge Solar Planner. If you are not sure which one to choose, use Docker.
 
 | Path | Best for | Difficulty |
 | --- | --- | --- |
-| Docker / FabLab server | Teachers, classrooms, shared computers, local network hosting | Recommended |
+| Docker server | A home server, a shared computer, or hosting on your local network | Recommended |
 | Local development | Developers who want to edit the code | Medium |
 
-SketchForge is local-first in both modes. The app files may be served from a computer or server, but projects stay in each user's browser storage. STL and OBJ exports download through the user's browser. SketchForge does not upload models to a SketchForge cloud service.
+The planner is local-first in both modes. The app files may be served from a computer or server, but projects stay in each user's browser storage, and CSV, STL and OBJ exports download through the browser. The only outside request is the one-off fetch of climate data from NASA POWER for a new site, which is then saved in the project.
 
-## macOS Desktop Release
+> **Running it next to SketchForge?** The two apps don't clash. SketchForge Solar Planner uses its own Docker project, image, volume and port (3100 rather than SketchForge's 3000), and its desktop app has its own name, settings folder and port.
 
-GitHub releases include macOS DMG files for Intel (`x64`) and Apple Silicon (`arm64`) Macs. Choose the file that matches your Mac.
+### Download the Project
+
+> The solar planner is on the `stj-dev` branch. The repository's `main` branch still matches upstream SketchForge, so check out `stj-dev`.
+
+If you already know Git:
+
+```bash
+git clone -b stj-dev https://github.com/stevej2608/SolarPlanner-3D.git
+cd SolarPlanner-3D
+```
+
+If you do not know Git yet:
+
+1. Open the [GitHub page for this repository](https://github.com/stevej2608/SolarPlanner-3D).
+2. Switch the branch menu from `main` to `stj-dev`.
+3. Press the green **Code** button, then **Download ZIP**.
+4. Extract the ZIP somewhere easy to find, such as your Desktop.
+5. Open a terminal in the extracted folder.
+
+On Windows, you can open PowerShell in the folder by opening the folder, clicking the address bar, typing `powershell`, and pressing Enter.
+
+## Desktop App (macOS, Windows, Linux)
+
+The desktop app is built by the **Desktop Release** workflow and published on this repository's [Releases page](https://github.com/stevej2608/SolarPlanner-3D/releases). No release has been published yet; until one is, use Docker or local development.
+
+Releases have macOS DMG files for Intel (`x64`) and Apple Silicon (`arm64`) Macs, a Windows installer (`SolarPlanner-Setup-<version>-x64.exe`) and a Linux AppImage. On a Mac, choose the file that matches your Mac, then:
 
 1. Open the downloaded DMG file.
-2. Drag `SketchForge.app` to the `Applications` folder.
+2. Drag `SolarPlanner.app` to the `Applications` folder.
 3. Eject the DMG file.
-4. Control-click `SketchForge.app` in `Applications`.
+4. Control-click `SolarPlanner.app` in `Applications`.
 5. Select **Open**, then select **Open** again.
 
 Unsigned releases have `-unsigned` in the file name. macOS shows a Gatekeeper warning for these releases. If macOS does not show the **Open** option, run this command in Terminal:
 
 ```bash
-xattr -dr com.apple.quarantine /Applications/SketchForge.app
-open /Applications/SketchForge.app
+xattr -dr com.apple.quarantine /Applications/SolarPlanner.app
+open /Applications/SolarPlanner.app
 ```
 
 Do not open the app from Safari's Downloads folder or directly from the mounted DMG. Copy it to `Applications` first.
 
 ### macOS Virtual Machines
 
-Some macOS virtual machines do not provide hardware WebGL. Launch SketchForge with software WebGL in that case:
+Some macOS virtual machines do not provide hardware WebGL. Launch the app with software WebGL in that case:
 
 ```bash
-/Applications/SketchForge.app/Contents/MacOS/SketchForge \
+/Applications/SolarPlanner.app/Contents/MacOS/SolarPlanner \
   --use-angle=swiftshader \
   --enable-unsafe-swiftshader
 ```
 
-### Download the Project
+## Docker Server (Recommended)
 
-If you already know Git:
-
-```bash
-git clone https://github.com/Formsmith746/SketchForge-3D.git
-cd SketchForge-3D
-```
-
-If you do not know Git yet:
-
-1. Open the GitHub page for this repository.
-2. Press the green **Code** button.
-3. Press **Download ZIP**.
-4. Extract the ZIP somewhere easy to find, such as your Desktop.
-5. Open a terminal in the extracted folder.
-
-On Windows, you can open PowerShell in the folder by opening the folder, clicking the address bar, typing `powershell`, and pressing Enter.
-
-## Docker / FabLab Server (Recommended)
-
-Docker is the easiest way to run SketchForge for a classroom, workshop, or FabLab. It packages the build tools, Next.js server, health check, persistent shared-project storage, and restart behavior together.
+Docker is the easiest way to run SketchForge Solar Planner on a home server or a shared computer. It packages the build tools, Next.js server, health check, persistent shared-project storage, and restart behaviour together.
 
 ### What You Need
 
 - Docker Desktop on Windows or macOS, or Docker Engine on Linux
 - Docker Compose, which is included with modern Docker Desktop
-- This repository downloaded on the server computer
+- This repository downloaded on the server computer (see [Download the Project](#download-the-project))
 
 If `docker` is not recognized, install Docker Desktop and open it once before running the commands.
 
-### Start SketchForge
+### Start SketchForge Solar Planner
 
-#### Compose (Build images locally)
+#### Compose (build the image locally)
 
-From the SketchForge project folder, run:
+From the project folder, run:
 
 ```bash
 docker compose -f deploy/docker/compose.yaml up --build -d
 ```
 
-The first start can take a few minutes because Docker builds the app.
+The first start can take a few minutes because Docker builds the app. This creates the Compose project `solarplanner`, with an image called `solarplanner:local`.
 
-#### Compose (Prebuilt)
+#### Compose (prebuilt image)
 
-From the SketchForge project folder or with the downloaded `deploy/docker/compose-ghcr.yaml`, run:
+The **Build and Push Docker Images** workflow publishes `ghcr.io/stevej2608/solarplanner-3d:latest` when it runs on `main`. It hasn't been published yet, so use the local build above until it is. Once it exists, run this from the project folder, or with a downloaded copy of `deploy/docker/compose-ghcr.yaml`:
 
 ```bash
 docker compose -f deploy/docker/compose-ghcr.yaml up -d
 ```
 
-#### Standalone (Prebuilt)
+#### Standalone (prebuilt image)
 
 ```bash
-docker run -d --name sketchforge --restart unless-stopped \
-  -p 3000:3000 \
+docker run -d --name solarplanner --restart unless-stopped \
+  -p 3100:3000 \
   -e SKETCHFORGE_SHARED_PROJECTS_DIR=/data/projects \
-  -v sketchforge-shared-projects:/data/projects \
-  ghcr.io/formsmith746/sketchforge-3d:latest
+  -v solarplanner-shared-projects:/data/projects \
+  ghcr.io/stevej2608/solarplanner-3d:latest
 ```
 
-After running, open this on the same computer:
+After starting it, open this on the same computer:
 
 ```text
-http://127.0.0.1:3000/
+http://127.0.0.1:3100/
 ```
 
-If that works, SketchForge is running.
+If that works, the planner is running.
 
-The container listens on port `3000`. It also accepts connections on port `80` for backward compatibility with older UnRAID templates and forwards them to the same server. New Docker and UnRAID configurations should use container port `3000`.
+Inside the container the app listens on port `3000`. Compose publishes it on host port `3100` so it doesn't collide with SketchForge on `3000`. The container also accepts connections on port `80` for older UnRAID templates and forwards them to the app; new configurations should map container port `3000`.
+
+> The environment variables keep their SketchForge names (`SKETCHFORGE_PORT`, `SKETCHFORGE_SHARED_PROJECTS_DIR`, and so on). Each container reads only its own, so they don't clash with a SketchForge install on the same machine.
 
 ### Shared Docker Projects
 
-Docker deployments include a shared `.skf` project library. Private projects still autosave in each user's browser. The **Shared** dashboard section lists files stored in `/data/projects`, and **Export → SKF → Save to shared** writes the current project there. Revision-matched PNG previews are stored beside the library in `/data/projects/.thumbnails` and appear on shared project cards.
+Docker deployments include a shared `.skf` project library. Private projects still autosave in each user's browser. The **Shared** dashboard section lists files stored in `/data/projects`, and **Export → SKF → Save to shared** writes the current project there. Revision-matched PNG previews are stored beside the library in `/data/projects/.thumbnails` and appear on shared project cards. Solar settings, panel types, placed panels and the saved climate are all part of the `.skf` file.
 
-Compose uses the persistent `sketchforge-shared-projects` volume by default. To use a directory on the Docker host instead, set `SKETCHFORGE_SHARED_PROJECTS_VOLUME` before starting Compose:
+Compose uses the persistent `solarplanner-shared-projects` volume by default (Docker lists it as `solarplanner_solarplanner-shared-projects`). To use a directory on the Docker host instead, set `SKETCHFORGE_SHARED_PROJECTS_VOLUME` before starting Compose:
 
 Windows PowerShell:
 
 ```powershell
-$env:SKETCHFORGE_SHARED_PROJECTS_VOLUME = "C:/SketchForge/shared-projects"
+$env:SKETCHFORGE_SHARED_PROJECTS_VOLUME = "C:/SolarPlanner/shared-projects"
 docker compose -f deploy/docker/compose.yaml up --build -d
 ```
 
 Linux or macOS:
 
 ```bash
-SKETCHFORGE_SHARED_PROJECTS_VOLUME=/srv/sketchforge-projects docker compose -f deploy/docker/compose.yaml up --build -d
+SKETCHFORGE_SHARED_PROJECTS_VOLUME=/srv/solarplanner-projects docker compose -f deploy/docker/compose.yaml up --build -d
 ```
 
-Opening a shared file creates a private local working copy. Saving back checks the server revision first; if another user has changed the file, SketchForge refuses to overwrite it and asks the user to reload or save with another name. This is shared file storage, not simultaneous live editing.
+Opening a shared file creates a private local working copy. Saving back checks the server revision first; if another user has changed the file, the app refuses to overwrite it and asks the user to reload or save with another name. This is shared file storage, not simultaneous live editing.
 
 ### Let Other Computers Join
 
@@ -238,7 +246,9 @@ On Windows PowerShell, run:
 ipconfig
 ```
 
-Look for the `IPv4 Address`, for example:
+On Linux or macOS, run `ip addr` or `ifconfig`.
+
+Look for the IPv4 address, for example:
 
 ```text
 192.168.1.25
@@ -247,14 +257,14 @@ Look for the `IPv4 Address`, for example:
 Then other computers can open:
 
 ```text
-http://192.168.1.25:3000/
+http://192.168.1.25:3100/
 ```
 
 Use your own IP address, not the example one.
 
 ### Use a Different Port
 
-If port `3000` is already being used, choose another port such as `8080`.
+If port `3100` is already being used, choose another port such as `8080`.
 
 Windows PowerShell:
 
@@ -275,15 +285,26 @@ Then open:
 http://127.0.0.1:8080/
 ```
 
-### Stop SketchForge
+### Run on a Remote Docker Host
+
+You can build and run on another machine over SSH with a Docker context:
+
+```bash
+docker context create myserver --docker "host=ssh://user@myserver"
+docker --context myserver compose -f deploy/docker/compose.yaml up --build -d
+```
+
+Then open `http://myserver:3100/`.
+
+### Stop SketchForge Solar Planner
 
 ```bash
 docker compose -f deploy/docker/compose.yaml down
 ```
 
-### Update SketchForge Later
+### Update SketchForge Solar Planner Later
 
-The home dashboard's **Settings** panel checks the official version and displays an update prompt when a newer version is available. It never installs an update automatically. Choosing **Not now** dismisses only that version, so a later release will be offered again.
+The home dashboard's **Settings** panel checks the version in this repository and shows an update prompt when a newer one is available. It never installs an update automatically. Choosing **Not now** dismisses only that version, so a later release will be offered again.
 
 If you used Git, update the existing checkout in place. You do not need to remove or download the repository again:
 
@@ -295,31 +316,44 @@ docker compose -f deploy/docker/compose.yaml up --build -d
 If you use the prebuilt GHCR Compose file:
 
 ```bash
-docker compose -f deploy/docker/compose-ghcr.yaml pull sketchforge
-docker compose -f deploy/docker/compose-ghcr.yaml up -d --no-deps sketchforge
+docker compose -f deploy/docker/compose-ghcr.yaml pull solarplanner
+docker compose -f deploy/docker/compose-ghcr.yaml up -d --no-deps solarplanner
 ```
 
-If you downloaded the ZIP, download the newest ZIP, extract it, and run:
+If you downloaded the ZIP, download the newest ZIP from the `stj-dev` branch, extract it, and run:
 
 ```bash
 docker compose -f deploy/docker/compose.yaml up --build -d
 ```
 
-Application updates do not clear private projects stored in the browser. Docker shared projects remain in the existing `sketchforge-shared-projects` volume or the host directory configured with `SKETCHFORGE_SHARED_PROJECTS_VOLUME`. Never add `--volumes` or `-v` to an update command.
+Application updates do not clear private projects stored in the browser. Docker shared projects remain in the existing `solarplanner-shared-projects` volume or the host directory configured with `SKETCHFORGE_SHARED_PROJECTS_VOLUME`. Never add `--volumes` or `-v` to an update command.
 
 For an administrator-managed one-click installation, configure all of the following server variables:
 
-- `SKETCHFORGE_UPDATE_TRIGGER_URL`: an internal HTTPS endpoint that pulls/recreates only the SketchForge application while retaining its existing project volume.
+- `SKETCHFORGE_UPDATE_TRIGGER_URL`: an internal HTTPS endpoint that pulls and recreates only the application container, keeping its existing project volume.
 - `SKETCHFORGE_UPDATE_ADMIN_KEY`: the key the administrator must enter in the confirmation dialog.
-- `SKETCHFORGE_UPDATE_TRIGGER_TOKEN` (optional): a bearer token SketchForge sends only to the internal update service.
+- `SKETCHFORGE_UPDATE_TRIGGER_TOKEN` (optional): a bearer token the app sends only to the internal update service.
 
-Without an administrator-managed trigger, the confirmation opens these safe update instructions instead of granting the web container access to the Docker socket.
+Without an administrator-managed trigger, the confirmation opens these update instructions instead of giving the web container access to the Docker socket.
+
+### Moving from an Older Install
+
+Builds before the rename ran as the Compose project `docker`, with the volume `docker_sketchforge-shared-projects`. To move the shared projects across, stop the old container, copy the volume, then start the new one:
+
+```bash
+docker compose -p docker -f deploy/docker/compose.yaml down
+docker volume create solarplanner_solarplanner-shared-projects
+docker run --rm -v docker_sketchforge-shared-projects:/from -v solarplanner_solarplanner-shared-projects:/to alpine cp -a /from/. /to/
+docker compose -f deploy/docker/compose.yaml up --build -d
+```
+
+Delete the old volume only after the projects show up in the new install.
 
 ### Docker Troubleshooting
 
 - **`docker` is not recognized**: install Docker Desktop, open it, and try again.
 - **Docker says the daemon is not running**: Docker Desktop is closed or still starting.
-- **Port already in use**: use another port, for example `8080`.
+- **Port already in use**: use another port, for example `8080`. If you are moving from an older install, stop its container first (see above).
 - **Other computers cannot connect**: check that they are on the same network and that the server firewall allows the chosen port.
 - **The page opens but old files appear**: stop and rebuild with `docker compose -f deploy/docker/compose.yaml down`, then `docker compose -f deploy/docker/compose.yaml up --build -d`.
 
