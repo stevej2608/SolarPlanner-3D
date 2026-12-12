@@ -1,6 +1,6 @@
 "use client";
 
-import { Clock3, EllipsisVertical, FileUp, FolderKanban, Grid3X3, HomeIcon, List, Palette, Pencil, Plus, RefreshCw, Search, Settings, SlidersHorizontal, Trash2, X } from "lucide-react";
+import { Clock3, Copy, EllipsisVertical, FileUp, FolderKanban, Grid3X3, HomeIcon, List, Palette, Pencil, Plus, RefreshCw, Search, Settings, SlidersHorizontal, Trash2, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { SketchForgeEditor, importedShapeFromObj, importedShapeFromStl, importedShapeFromSvg } from "@/components/SketchForgeEditor";
 import ChallengesDashboard from "@/components/official/ChallengesDashboard";
@@ -489,6 +489,31 @@ function newProject(name: string, index: number, shapeCount = 0): DashboardProje
     placementWorkplane: horizontalPlacementWorkplane(),
     sketchPlacementWorkplane: horizontalPlacementWorkplane(),
   };
+}
+
+// Copies a project's server-stored thumbnail to a new project id; returns the new URL, or null if it failed.
+async function copyServerThumbnail(sourceUrl: string, projectId: string) {
+  try {
+    const image = await fetch(sourceUrl);
+    if (!image.ok) return null;
+    const blob = await image.blob();
+    const dataUrl = await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result));
+      reader.onerror = () => reject(reader.error);
+      reader.readAsDataURL(blob);
+    });
+    const response = await fetch("/api/project-thumbnail", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ dataUrl, projectId }),
+    });
+    if (!response.ok) return null;
+    const payload = await response.json() as { version?: number };
+    return `/api/project-thumbnail?projectId=${encodeURIComponent(projectId)}&v=${payload?.version ?? Date.now()}`;
+  } catch {
+    return null;
+  }
 }
 
 function projectNameFromFileName(fileName: string) {
@@ -1212,6 +1237,41 @@ export default function Home() {
     });
   };
 
+  const duplicateProject = async (projectId: string) => {
+    const source = projects.find((project) => project.id === projectId);
+    if (!source) return;
+    try {
+      const loaded = projectShapesById[projectId] ?? await loadProjectShapes(projectId);
+      if (!loaded) throw new Error("Could not find the project's shapes in local storage");
+      const now = Date.now();
+      const copy: DashboardProject = {
+        ...source,
+        id: createLocalId("project"),
+        name: `${source.name} (copy)`.slice(0, 80),
+        createdAt: now,
+        updatedAt: now,
+        revision: now,
+        accent: PROJECT_ACCENTS[projects.length % PROJECT_ACCENTS.length],
+        thumbnailUrl: STATIC_EXPORT_BUILD ? source.thumbnailUrl : null,
+        thumbnailVersion: undefined,
+        sharedProject: undefined,
+      };
+      const entry = projectShapeCacheEntry(now, loaded.shapes ?? [], loaded.history, loaded.historyIndex, loaded.assets ?? []);
+      await saveProjectShapes(copy.id, entry, projectShapeSaveContext(copy));
+      setProjectShapesById((current) => ({ ...current, [copy.id]: entry }));
+      setProjects((current) => [copy, ...current]);
+      setDashboardNotice(`Duplicated ${source.name}`);
+      if (!STATIC_EXPORT_BUILD && source.thumbnailUrl) {
+        void copyServerThumbnail(source.thumbnailUrl, copy.id).then((thumbnailUrl) => {
+          if (!thumbnailUrl) return;
+          setProjects((current) => current.map((project) => (project.id === copy.id ? { ...project, thumbnailUrl } : project)));
+        });
+      }
+    } catch (error) {
+      setDashboardNotice(error instanceof Error ? error.message : "Could not duplicate project");
+    }
+  };
+
   const renameProject = (projectId: string, name: string) => {
     const nextName = name.trim().slice(0, 80);
     if (!nextName) return;
@@ -1276,6 +1336,7 @@ export default function Home() {
           onStartChallenge={(challenge) => createAndOpenProject(challenge === "nameplate" ? "Personalized Nameplate" : "Key Tag", challenge)}
           onDeleteProject={deleteProject}
           onDeleteSharedProject={(project) => void deleteSharedProject(project)}
+          onDuplicateProject={(projectId) => void duplicateProject(projectId)}
           onDownloadFolderChange={setDownloadFolder}
           onDownloadModeChange={setDownloadMode}
           onImportFile={() => dashboardImportInputRef.current?.click()}
@@ -1436,6 +1497,7 @@ function Dashboard({
   onStartChallenge,
   onDeleteProject,
   onDeleteSharedProject,
+  onDuplicateProject,
   onDownloadFolderChange,
   onDownloadModeChange,
   onImportFile,
@@ -1471,6 +1533,7 @@ function Dashboard({
   onStartChallenge: (challenge: ChallengeTutorialId) => void;
   onDeleteProject: (projectId: string) => void;
   onDeleteSharedProject: (project: SharedProject) => void;
+  onDuplicateProject: (projectId: string) => void;
   onDownloadFolderChange: (value: string) => void;
   onDownloadModeChange: (value: DownloadMode) => void;
   onImportFile: () => void;
@@ -1908,6 +1971,17 @@ function Dashboard({
                           <button type="button" role="menuitem" onClick={() => startProjectRename(project)}>
                             <Pencil size={16} />
                             <span>Rename</span>
+                          </button>
+                          <button
+                            type="button"
+                            role="menuitem"
+                            onClick={() => {
+                              setOpenProjectMenuId(null);
+                              onDuplicateProject(project.id);
+                            }}
+                          >
+                            <Copy size={16} />
+                            <span>Duplicate</span>
                           </button>
                           <button
                             className="delete"

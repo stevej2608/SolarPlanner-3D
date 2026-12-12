@@ -1,6 +1,6 @@
 {
   "name": "solarplanner",
-  "version": "1.0.9+solar.2",
+  "version": "1.0.9+solar.3",
   "private": true,
   "description": "A local-first 3D design editor with solar planning (fork of SketchForge).",
   "author": {

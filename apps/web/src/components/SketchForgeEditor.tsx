@@ -6,6 +6,7 @@ import { SolarMode, type SolarSunLight } from "@/components/solar/SolarMode";
 import type { SolarHeatMap } from "@/components/solar/solarHeatMap";
 import type { SolarCompass } from "@/components/solar/solarCompass";
 import type { SolarPlaceController } from "@/components/solar/panelPlacer";
+import { panelNudgeNormal } from "@/lib/solar/panelLayout";
 import type manifoldModule from "manifold-3d";
 import type { ManifoldToplevel } from "manifold-3d";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -6230,7 +6231,7 @@ export function SketchForgeEditor({
       return true;
     },
     move: (event) => {
-      const next = moveShapesByKeyboard(shapesRef.current, selectedIdsRef.current, event, placementWorkplaneRef.current);
+      const next = moveShapesByKeyboard(shapesRef.current, selectedIdsRef.current, event, placementWorkplaneRef.current, panelNudgeNormal); // SOLAR: panels slide along their roof
       if (next === shapesRef.current) return;
       interactionHistoryChangedRef.current = true;
       shapesRef.current = next;

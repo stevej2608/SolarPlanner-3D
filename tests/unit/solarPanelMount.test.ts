@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { buildShapeWorldGeometry } from "@/lib/shapeGeometry";
 import { clearSkyClimate, yearSkySamples } from "@/lib/solar/climate";
-import { faceOutline, fillRegion, frameOf, panelPose, panelShape, poseRectOnFrame, type FaceFrame } from "@/lib/solar/panelLayout";
+import { faceOutline, fillRegion, frameOf, panelNudgeNormal, panelPose, panelShape, poseRectOnFrame, type FaceFrame } from "@/lib/solar/panelLayout";
+import { moveShapesByKeyboard } from "@/lib/keyboardMovement";
+import { horizontalPlacementWorkplane } from "@/lib/placementWorkplane";
 import {
   DEFAULT_PANEL_PLACEMENT,
   autoRowGap,
@@ -302,5 +304,43 @@ describe("re-mounting placed panels", () => {
     expect(workplaneShapesEqual(a, { ...a, solarPanel: { ...a.solarPanel!, facing: "east" } } as WorkplaneShape)).toBe(false);
     expect(axisVector(flatFrame, { axis: "v", sign: -1 })).toEqual([-0, -0, 1]);
     expect(dot(axisVector(flatFrame, { axis: "u", sign: 1 }), [1, 0, 0])).toBe(1);
+  });
+});
+
+describe("arrow-key nudges on a sloped roof", () => {
+  const s30 = Math.sin(30 * DEG), c30 = Math.cos(30 * DEG);
+  // 30° roof rising toward −Z (south-facing when north is −Z), through (0, 3, 0).
+  const slope: FaceFrame = { origin: [0, 3, 0], u: [1, 0, 0], v: [0, s30, -c30], normal: [0, c30, s30] };
+  const key = (k: string, extra: { ctrlKey?: boolean; shiftKey?: boolean } = {}) =>
+    ({ key: k, repeat: false, ctrlKey: false, metaKey: false, shiftKey: false, ...extra });
+  const heightAboveRoof = (shape: WorkplaneShape) => {
+    const base = panelPose(shape).baseCentre;
+    return dot([base[0] - slope.origin[0], base[1] - slope.origin[1], base[2] - slope.origin[2]], slope.normal);
+  };
+  const nudge = (shape: WorkplaneShape, keys: ReturnType<typeof key>[]) =>
+    keys.reduce((shapes, k) => moveShapesByKeyboard(shapes, [shape.id], k, horizontalPlacementWorkplane(), panelNudgeNormal), [shape])[0];
+
+  it.each([0, 20])("keeps a %s° panel on the roof as it moves up, down and across the slope", (tiltDeg) => {
+    const m = { tiltDeg, facing: "downslope" as const };
+    const spec = mountSpec(PANEL, "portrait", m, facingAxis(slope, "downslope", LONDON, 0), 1, 0.3, 0);
+    const shape = mountedPanelShape(slope, { cu: 0, cv: 0, w: spec.w, h: spec.h }, spec, options("n"));
+    const start = heightAboveRoof(shape);
+    const moved = nudge(shape, [key("ArrowUp"), key("ArrowUp", { shiftKey: true }), key("ArrowRight"), key("ArrowDown")]);
+    // Plan-view steps are unchanged: 1 + 5 − 1 = 5 up the roof (−Z), 1 across.
+    expect(moved.z).toBeCloseTo(shape.z - 5, 9);
+    expect(moved.x).toBeCloseTo(shape.x + 1, 9);
+    expect((moved.elevation ?? 0) - (shape.elevation ?? 0)).toBeCloseTo(5 * Math.tan(30 * DEG), 9);
+    expect(heightAboveRoof(moved)).toBeCloseTo(start, 9);
+    expect(panelPose(moved).tiltDeg).toBeCloseTo(panelPose(shape).tiltDeg, 9);
+  });
+
+  it("still lifts panels straight up with Ctrl, and leaves other shapes on the workplane", () => {
+    const spec = mountSpec(PANEL, "portrait", { tiltDeg: 0, facing: "downslope" }, facingAxis(slope, "downslope", LONDON, 0), 1, 0.3, 0);
+    const shape = mountedPanelShape(slope, { cu: 0, cv: 0, w: spec.w, h: spec.h }, spec, options("n"));
+    const lifted = nudge(shape, [key("ArrowUp", { ctrlKey: true })]);
+    expect(lifted.elevation! - shape.elevation!).toBeCloseTo(1, 9);
+    expect(lifted.z).toBe(shape.z);
+    const plain: WorkplaneShape = { ...shape, id: "plain", solarPanel: undefined };
+    expect(nudge(plain, [key("ArrowUp")]).elevation).toBe(plain.elevation);
   });
 });

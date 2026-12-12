@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.9+solar.3 (solar fork)
+
+- Added Duplicate to the project menu on Home. The copy keeps the shapes, history, solar site and analysis settings, and thumbnail.
+- Arrow keys move a selected solar panel along its roof slope, so it stays on the roof. Ctrl/Cmd+arrow still lifts it straight up.
+
 ## 1.0.9+solar.2 (solar fork)
 
 - Dragging the view cube now orbits the camera. Clicking a face still snaps to that view.

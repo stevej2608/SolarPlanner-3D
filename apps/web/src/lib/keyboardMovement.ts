@@ -8,8 +8,18 @@ export function isMovementKey(key: string) {
   return ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(key);
 }
 
+/**
+ * The plane a shape should slide along when nudged, as its upward normal (e.g. a solar
+ * panel's roof). Null keeps the plain workplane move.
+ */
+export type KeyboardSurfaceNormal = (shape: WorkplaneShape) => readonly [number, number, number] | null;
+
+/** Below this |normal.y| the surface is near-vertical, so following it would jump in height. */
+const MIN_SURFACE_NORMAL_Y = 0.1;
+
 export function moveShapesByKeyboard(
   shapes: WorkplaneShape[], selectedIds: string[], event: KeyboardMovementEvent, workplane: PlacementWorkplane,
+  surfaceNormal?: KeyboardSurfaceNormal,
 ) {
   if (!isMovementKey(event.key)) return shapes;
   const step = event.shiftKey ? 5 : 1;
@@ -23,9 +33,15 @@ export function moveShapesByKeyboard(
   let changed = false;
   const next = shapes.map((shape) => {
     if (!selected.has(shape.id) || shape.locked) return shape;
-    const x = cleanNearZero(shape.x + axis.x * delta);
-    const z = cleanNearZero(shape.z + axis.z * delta);
-    const elevation = cleanNearZero((shape.elevation ?? 0) + axis.y * delta);
+    const dx = axis.x * delta;
+    const dz = axis.z * delta;
+    let dy = axis.y * delta;
+    // A shape on a sloped surface keeps its plan-view step and rises or falls with the slope.
+    const n = vertical ? null : surfaceNormal?.(shape);
+    if (n && Math.abs(n[1]) >= MIN_SURFACE_NORMAL_Y) dy = -(n[0] * dx + n[2] * dz) / n[1];
+    const x = cleanNearZero(shape.x + dx);
+    const z = cleanNearZero(shape.z + dz);
+    const elevation = cleanNearZero((shape.elevation ?? 0) + dy);
     if (x === shape.x && z === shape.z && elevation === (shape.elevation ?? 0)) return shape;
     changed = true;
     return { ...shape, x, z, elevation };

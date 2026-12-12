@@ -364,6 +364,14 @@ export function panelPose(shape: WorkplaneShape, northAngleDeg = 0): PanelPose {
   };
 }
 
+/**
+ * The roof plane a placed solar panel sits on (its underside's upward normal), so arrow-key
+ * nudges slide it along the roof. Null for anything that isn't a solar panel.
+ */
+export function panelNudgeNormal(shape: WorkplaneShape): Vec3 | null {
+  return shape.solarPanel ? panelPose(shape).baseNormal : null;
+}
+
 /** The panel's footprint on a face plane, as the u/v bounding box of its corners. */
 export function poseRectOnFrame(frame: FaceFrame, pose: PanelPose): PanelRect {
   const [cu, cv] = toPlane(frame, pose.centre);
