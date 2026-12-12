@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.9+solar.5 (solar fork)
+
+- Panels now shade each other in the yield: a panel in another panel's shadow loses output. Before, only the building could shade a panel.
+
 ## 1.0.9+solar.4 (solar fork)
 
 - Sun shadows, including those of tilted panels, now show on the roofs while the heat map is on. They used to show only with the heat map off.

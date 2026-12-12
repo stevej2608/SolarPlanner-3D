@@ -20,7 +20,7 @@
     <a href="https://github.com/stevej2608/SolarPlanner-3D/stargazers"><img alt="Star SolarPlanner on GitHub" src="https://img.shields.io/github/stars/stevej2608/SolarPlanner-3D?style=flat&logo=github"></a>
     <a href="https://github.com/Formsmith746/SketchForge-3D"><img alt="Fork of SketchForge" src="https://img.shields.io/badge/fork%20of-SketchForge-6b7280?logo=github"></a>
     <img alt="Local first" src="https://img.shields.io/badge/local--first-no%20account-0ea5e9">
-    <img alt="Version v1.0.9+solar.4" src="https://img.shields.io/badge/version-v1.0.9%2Bsolar.4-2563eb">
+    <img alt="Version v1.0.9+solar.5" src="https://img.shields.io/badge/version-v1.0.9%2Bsolar.5-2563eb">
   </p>
 </div>
 
