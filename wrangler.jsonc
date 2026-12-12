@@ -1,0 +1,12 @@
+// Cloudflare Workers static-assets deploy of the static export (no server code).
+// Build first with `npm run export`, then `npx wrangler deploy`.
+// CI: .github/workflows/cloudflare-deploy.yml
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "solarplanner",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./apps/web/.next-export",
+    "not_found_handling": "404-page"
+  }
+}

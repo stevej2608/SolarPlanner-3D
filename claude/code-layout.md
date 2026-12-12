@@ -57,7 +57,7 @@ apps/web/
 | `api/codex-screenshot/route.ts` | Local-only, same-origin endpoint for saving editor screenshots (agent/debug tooling). |
 | `api/sketchforge-mcp/route.ts` | Command relay between the MCP server and open editor tabs (backed by `lib/sketchforgeMcpStore.ts`). |
 
-API routes are unavailable in the static export build (`npm run export`), which is used for the desktop app.
+API routes are left out of the static export build (`npm run export` → `apps/web/.next-export`), which is what Cloudflare serves (`wrangler.jsonc`, `.github/workflows/cloudflare-deploy.yml`). The desktop app uses the standalone server build instead.
 
 ### `src/components/`
 
@@ -151,7 +151,7 @@ thumbnails, updates and the MCP relay.
 | `main.cjs` | Creates the window, tray/menu, loads the static-exported web build, opens external links in the browser, and wires IPC (`sketchforge:get-version`, `check-for-updates`, `install-update`) via `electron-updater`. |
 | `preload.cjs` | `contextBridge` → `window.sketchforgeDesktop`. |
 | `dev.mjs` | Runs Next dev + Electron together (`npm run desktop:dev`). |
-| `build-web.mjs` | Static export for packaging (`npm run desktop:web:build`). |
+| `build-web.mjs` | Standalone server build for packaging (`npm run desktop:web:build`). |
 | `electron-builder.yml` | Packaging targets (mac DMG x64/arm64, Windows, Linux). |
 
 ## scripts/
@@ -159,6 +159,8 @@ thumbnails, updates and the MCP relay.
 | File | Role |
 | --- | --- |
 | `copy-occt-wasm.mjs` | Stages occt-wasm JS/WASM into `apps/web/public/` (runs on `predev` / `prebuild`). |
+| `export-static.mjs` | `npm run export`: stages OCCT, parks `app/api`, builds with `STATIC_EXPORT=true`, verifies. |
+| `serve-static-export.mjs` | Serves `.next-export` on :3200 to check the Cloudflare build locally. |
 | `verify-static-worker-assets.mjs` | Checks the static export includes worker/WASM assets. |
 | `sketchforge-mcp-server.mjs` | Stdio MCP server exposing tools (`sketchforge_list_editors`, `read_scene`, `list_objects`, `select_objects`, …) that relay to `SKETCHFORGE_URL` + `/api/sketchforge-mcp`. Run with `npm run mcp:sketchforge`. |
 | `restart-local-dev.mjs` | Restarts the local dev server. |

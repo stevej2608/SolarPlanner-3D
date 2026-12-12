@@ -16,7 +16,7 @@
     "dev": "next dev apps/web -p 3100",
     "prebuild": "npm run copy:occt",
     "build": "next build apps/web",
-    "export": "set STATIC_EXPORT=true&& next build apps/web && node scripts/verify-static-worker-assets.mjs",
+    "export": "node scripts/export-static.mjs",
     "verify:static-worker-assets": "node scripts/verify-static-worker-assets.mjs",
     "start": "next start apps/web -p 3100",
     "typecheck": "tsc -p apps/web/tsconfig.json --noEmit",
