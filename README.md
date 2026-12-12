@@ -17,6 +17,7 @@
   <p>
     <a href="LICENSE"><img alt="GNU AGPLv3 license" src="https://img.shields.io/badge/license-AGPLv3-663399"></a>
     <a href="https://github.com/stevej2608/SolarPlanner-3D/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/stevej2608/SolarPlanner-3D/actions/workflows/ci.yml/badge.svg?branch=main"></a>
+    <a href="https://github.com/stevej2608/SolarPlanner-3D/actions/workflows/cloudflare-deploy.yml"><img alt="Deploy to Cloudflare" src="https://github.com/stevej2608/SolarPlanner-3D/actions/workflows/cloudflare-deploy.yml/badge.svg?branch=main"></a>
     <a href="https://github.com/stevej2608/SolarPlanner-3D/stargazers"><img alt="Star SolarPlanner on GitHub" src="https://img.shields.io/github/stars/stevej2608/SolarPlanner-3D?style=flat&logo=github"></a>
     <a href="https://github.com/Formsmith746/SketchForge-3D"><img alt="Fork of SketchForge" src="https://img.shields.io/badge/fork%20of-SketchForge-6b7280?logo=github"></a>
     <img alt="Local first" src="https://img.shields.io/badge/local--first-no%20account-0ea5e9">
