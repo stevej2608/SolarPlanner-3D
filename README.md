@@ -16,7 +16,7 @@
 
   <p>
     <a href="LICENSE"><img alt="GNU AGPLv3 license" src="https://img.shields.io/badge/license-AGPLv3-663399"></a>
-    <a href="https://github.com/stevej2608/SolarPlanner-3D/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/stevej2608/SolarPlanner-3D/actions/workflows/ci.yml/badge.svg?branch=stj-dev"></a>
+    <a href="https://github.com/stevej2608/SolarPlanner-3D/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/stevej2608/SolarPlanner-3D/actions/workflows/ci.yml/badge.svg?branch=main"></a>
     <a href="https://github.com/stevej2608/SolarPlanner-3D/stargazers"><img alt="Star SolarPlanner on GitHub" src="https://img.shields.io/github/stars/stevej2608/SolarPlanner-3D?style=flat&logo=github"></a>
     <a href="https://github.com/Formsmith746/SketchForge-3D"><img alt="Fork of SketchForge" src="https://img.shields.io/badge/fork%20of-SketchForge-6b7280?logo=github"></a>
     <img alt="Local first" src="https://img.shields.io/badge/local--first-no%20account-0ea5e9">
@@ -111,22 +111,19 @@ The planner is local-first in both modes. The app files may be served from a com
 
 ### Download the Project
 
-> The solar planner is on the `stj-dev` branch. The repository's `main` branch still matches upstream SketchForge, so check out `stj-dev`.
-
 If you already know Git:
 
 ```bash
-git clone -b stj-dev https://github.com/stevej2608/SolarPlanner-3D.git
+git clone https://github.com/stevej2608/SolarPlanner-3D.git
 cd SolarPlanner-3D
 ```
 
 If you do not know Git yet:
 
 1. Open the [GitHub page for this repository](https://github.com/stevej2608/SolarPlanner-3D).
-2. Switch the branch menu from `main` to `stj-dev`.
-3. Press the green **Code** button, then **Download ZIP**.
-4. Extract the ZIP somewhere easy to find, such as your Desktop.
-5. Open a terminal in the extracted folder.
+2. Press the green **Code** button, then **Download ZIP**.
+3. Extract the ZIP somewhere easy to find, such as your Desktop.
+4. Open a terminal in the extracted folder.
 
 On Windows, you can open PowerShell in the folder by opening the folder, clicking the address bar, typing `powershell`, and pressing Enter.
 
@@ -320,7 +317,7 @@ docker compose -f deploy/docker/compose-ghcr.yaml pull solarplanner
 docker compose -f deploy/docker/compose-ghcr.yaml up -d --no-deps solarplanner
 ```
 
-If you downloaded the ZIP, download the newest ZIP from the `stj-dev` branch, extract it, and run:
+If you downloaded the ZIP, download the newest ZIP, extract it, and run:
 
 ```bash
 docker compose -f deploy/docker/compose.yaml up --build -d
