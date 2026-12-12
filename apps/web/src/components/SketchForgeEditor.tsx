@@ -5532,12 +5532,13 @@ export function SketchForgeEditor({
   const [projectInteractionActive, setProjectInteractionActive] = useState(false);
   const [toolbarMode, setToolbarMode] = useState<ToolbarMode>("geometry");
   // SOLAR: solar mode flag and the sun the viewport should light the scene with
-  // Solar mode belongs to the project it was opened in: opening another project closes it (the editor stays mounted)
-  const [solarModeFor, setSolarModeFor] = useState<string | null | undefined>(undefined);
+  // Solar mode belongs to the project it was opened in. Every project opens with it on (the editor
+  // stays mounted, so switching project turns it back on); closing it lasts until the project is reopened.
+  const [solarModeFor, setSolarModeFor] = useState<string | null | undefined>(projectId ?? null);
   const solarMode = solarModeOpen(solarModeFor, projectId);
   useEffect(() => {
-    if (solarModeFor !== undefined && !solarMode) setSolarModeFor(undefined); // so going back to that project finds it closed
-  }, [solarMode, solarModeFor]);
+    setSolarModeFor(projectId ?? null);
+  }, [projectId]);
   const [solarSun, setSolarSun] = useState<SolarSunLight | null>(null);
   const [solarHeatMap, setSolarHeatMap] = useState<SolarHeatMap | null>(null);
   const [solarCompass, setSolarCompass] = useState<SolarCompass | null>(null); // SOLAR: compass rose on the grid

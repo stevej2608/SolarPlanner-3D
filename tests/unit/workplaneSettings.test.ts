@@ -63,6 +63,12 @@ describe("workplane settings helpers", () => {
     expect(normalizeWorkspaceSettings({ gridColor: "not-a-color" }).gridColor).toBe(DEFAULT_WORKPLANE_WORKSPACE.gridColor);
   });
 
+  it("defaults new projects to 1:100 and keeps a saved scale", () => {
+    expect(DEFAULT_WORKPLANE_WORKSPACE.scale).toBe("1:100 (architectural, m)");
+    expect(normalizeWorkspaceSettings({}).scale).toBe("1:100 (architectural, m)");
+    expect(normalizeWorkspaceSettings({ units: "Metric (Default)", scale: "1:1 (millimeters)" }).scale).toBe("1:1 (millimeters)");
+  });
+
   it("keeps app limits until a shape receives an explicit customization", () => {
     const untouched = normalizeWorkspaceSettings({});
     const customized = normalizeWorkspaceSettings({

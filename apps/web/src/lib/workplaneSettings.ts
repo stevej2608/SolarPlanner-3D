@@ -25,7 +25,7 @@ export const DEFAULT_WORKPLANE_WORKSPACE: WorkplaneWorkspaceSettings = {
   selectBeforeMove: false,
   zoomSpeed: 5,
   units: "Metric (Default)",
-  scale: "1:1 (millimeters)",
+  scale: "1:100 (architectural, m)", // SOLAR: buildings, not 3D-printed parts
   accuracy: 2,
   historyLimit: 100,
   shapeCustomizations: {},
