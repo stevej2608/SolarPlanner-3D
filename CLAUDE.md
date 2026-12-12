@@ -23,7 +23,9 @@ Tick a box when its session is done and committed. Session numbers match the "Se
 - [x] 9c. Phase 5: inclined panels (tilt + hinge edge on a wedge, sticky placement defaults, row spacing)
 - [x] 9d. Phase 5: best angle with shading (tilt/direction sweep, morning/afternoon split, month or season choice)
 - [x] 9e. Phase 5: panel yield traces shading from each panel's own surface and plane
+- [x] 9f. Phase 5: arrow keys nudge panels along their roof slope
 - [ ] 10. Phase 6 (later): MCP solar tools, inverter/strings, seasonal trees
+- [x] 11. Dashboard Duplicate, and release 1.0.9+solar.3 (desktop release workflow fixed)
 
 ## Rules
 - Put new solar code in `apps/web/src/lib/solar/` (pure, unit-tested) and `apps/web/src/components/solar/` (UI).
