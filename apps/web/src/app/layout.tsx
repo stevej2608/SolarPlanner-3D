@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "SketchForge 3D editor",
+  title: "SketchForge 3D Solar",
   description: "Browser-based SketchForge editor workspace",
   icons: {
     icon: "assets/sketchforge/sketchforge-logo.png",
