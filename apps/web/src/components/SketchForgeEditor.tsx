@@ -4,6 +4,7 @@ import { Check, Circle as CircleIcon, CloudUpload, Download, Eye, FolderOpen, He
 // SOLAR: solar planner UI (phase M mock-up)
 import { SolarMode, type SolarSunLight } from "@/components/solar/SolarMode";
 import { executeSolarMcpCommand, type SolarMcpEditorContext, type SolarMcpHandler } from "@/components/solar/solarMcp"; // SOLAR: solar_* MCP tools
+import { projectShapesSyncAction } from "@/lib/projectShapesSync"; // SOLAR: keep pending edits when a workspace save re-runs the shape sync
 import type { SolarHeatMap } from "@/components/solar/solarHeatMap";
 import type { SolarCompass } from "@/components/solar/solarCompass";
 import type { SolarPlaceController } from "@/components/solar/panelPlacer";
@@ -6999,19 +7000,23 @@ export function SketchForgeEditor({
     }
     const incoming = initialShapes.map(canonicalizeShape);
     const incomingSerialized = projectShapesFingerprint(incoming);
+    // SOLAR: a re-run for another prop (e.g. a workspace save) keeps newer local edits; see projectShapesSync.ts
+    const syncAction = projectShapesSyncAction({
+      projectChanged,
+      incoming: incomingSerialized,
+      lastSynced: lastProjectShapesSyncRef.current,
+      lastEcho: lastProjectShapesEchoRef.current,
+      current: projectShapesFingerprint(shapes),
+    });
+    if (syncAction === "keep") return;
     // The parent echoes shapes after a local save; rehydrating that echo can reset active transform state.
-    if (!projectChanged && lastProjectShapesEchoRef.current !== null && incomingSerialized === lastProjectShapesEchoRef.current) {
-      lastProjectShapesSyncRef.current = incomingSerialized;
-      return;
-    }
     lastProjectShapesSyncRef.current = incomingSerialized;
+    if (syncAction === "echo") return;
     if (projectSyncTimerRef.current !== null) {
       window.clearTimeout(projectSyncTimerRef.current);
       projectSyncTimerRef.current = null;
     }
-    if (!projectChanged && incomingSerialized === projectShapesFingerprint(shapes)) {
-      return;
-    }
+    if (syncAction === "same") return;
     const hydratedHistory = hydrateEditorHistoryState(
       incoming,
       initialHistory,
