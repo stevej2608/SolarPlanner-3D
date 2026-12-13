@@ -29,6 +29,7 @@ Tick a box when its session is done and committed. Session numbers match the "Se
 - [x] 10c. Phase 6a: MCP best angle tool + MCP docs/skill
 - [ ] 10d. Phase 6b (later): inverter/strings, seasonal trees
 - [x] 11. Dashboard Duplicate, and release 1.0.9+solar.3 (desktop release workflow fixed)
+- [x] 12. README links the latest release; announcement drafts in `docs/announcement.md`
 
 ## Rules
 - Put new solar code in `apps/web/src/lib/solar/` (pure, unit-tested) and `apps/web/src/components/solar/` (UI).
