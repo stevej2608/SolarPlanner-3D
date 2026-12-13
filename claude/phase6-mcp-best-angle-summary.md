@@ -68,10 +68,10 @@ The user's project in the dev server (editor 98781, north 233°, NASA POWER clim
   - the sidebar's Best angle section showing the MCP run (it was collapsed, and I didn't change the user's layout)
   - a model slow enough to near the 150 s limit
   - the README's client setup steps
-- **Desktop MCP switch:** not decided or built. MCP is still dev only. See below.
+- **Desktop MCP switch:** the user decided to keep MCP dev only (2026-12-13), so none was built.
 
 ## For later phases
 
-- **Desktop app.** The desktop app runs the Next standalone server on 127.0.0.1 (`apps/desktop/main.cjs`), so the relay route is already there. Only the `NODE_ENV === "production"` checks in the route and in the editor's poll loop switch it off. Exposing MCP would need a local-only, opt-in setting (off by default) that the main process passes to the server (for example an env var) and the editor can read. It's a session of its own, waiting on the user's decision.
+- **Desktop app.** The desktop app runs the Next standalone server on 127.0.0.1 (`apps/desktop/main.cjs`), so the relay route is already there. Only the `NODE_ENV === "production"` checks in the route and in the editor's poll loop switch it off. Exposing MCP would need a local-only, opt-in setting (off by default) that the main process passes to the server (for example an env var) and the editor can read. The user decided against it for now (2026-12-13): MCP stays dev only. This note is kept in case that changes.
 - **Session 9** (site presets): when obstacles exist, a `solar_add_obstacle` tool is the next MCP addition (see the plan's table).
 - **6b:** strings and inverters can build on `solar_get_yield`'s groups.
