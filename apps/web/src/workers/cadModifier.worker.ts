@@ -189,7 +189,9 @@ function reconstructSolid(cad: OcctKernel, part: CadModifierMeshPart) {
   }
   if (part.brep) {
     let exact = cad.fromBREP(part.brep);
-    if (part.brepTransform?.length === 12) exact = cad.generalTransform(exact, part.brepTransform);
+    // A moved or rotated BREP only needs a rigid transform; generalTransform converts its
+    // geometry and can leave an extruded sketch invalid, so only fall back to it for scaling.
+    exact = applyCadTransform(cad, exact, part.brepTransform);
     const restoredSolids = cad.getSubShapes(exact, "solid");
     if (cadShapeIsValid(cad, exact) && (cad.isSolid(exact) || restoredSolids.length > 0)) {
       return restoredSolids.length === 1 ? restoredSolids[0] : exact;

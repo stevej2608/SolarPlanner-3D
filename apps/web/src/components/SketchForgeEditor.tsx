@@ -8020,7 +8020,8 @@ export function SketchForgeEditor({
     const findShape = (id: unknown) => (typeof id === "string" ? currentShapes().find((shape) => shape.id === id) ?? null : null);
 
     try {
-      lastMcpErrorRef.current = null;
+      // inspect_errors reports the previous command's error, so it must not clear it first.
+      if (command.action !== "inspect_errors") lastMcpErrorRef.current = null;
       if (command.action === "get_scene") {
         return mcpSceneSnapshot(params.includeRawShapes === true);
       }
