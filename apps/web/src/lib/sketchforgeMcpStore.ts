@@ -4,7 +4,7 @@ import type {
   SketchForgeMcpCommandResult,
   SketchForgeMcpEditorSummary,
 } from "@/lib/sketchforgeMcpProtocol";
-import { SKETCHFORGE_MCP_STALE_MS } from "@/lib/sketchforgeMcpProtocol";
+import { SKETCHFORGE_MCP_MAX_COMMAND_MS, SKETCHFORGE_MCP_STALE_MS } from "@/lib/sketchforgeMcpProtocol";
 
 type PendingCommand = {
   editorId: string;
@@ -194,7 +194,7 @@ export function dispatchSketchForgeMcpCommand({
         error: `Timed out waiting for SketchForge editor ${editor.editorNumber}`,
         completedAt: Date.now(),
       });
-    }, Math.max(1000, Math.min(timeoutMs, 60000)));
+    }, Math.max(1000, Math.min(timeoutMs, SKETCHFORGE_MCP_MAX_COMMAND_MS)));
     state.pending.set(command.id, { editorId: editor.editorId, resolve, timer });
   });
 }

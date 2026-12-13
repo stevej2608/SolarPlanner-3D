@@ -5,6 +5,8 @@ export const SKETCHFORGE_MCP_STALE_MS = 15_000;
 export const SKETCHFORGE_MCP_HEARTBEAT_MS = 5_000;
 export const SKETCHFORGE_MCP_LONG_POLL_TIMEOUT_MS = 25_000;
 export const SKETCHFORGE_MCP_POLL_RETRY_MS = 1_000;
+/** Longest a dispatched command may wait for its editor (the solar analysis can take a while on a big model). */
+export const SKETCHFORGE_MCP_MAX_COMMAND_MS = 180_000;
 
 export type SketchForgeMcpViewFace = "current" | "home" | "top" | "bottom" | "front" | "back" | "right" | "left";
 
@@ -44,6 +46,8 @@ export type SketchForgeMcpShapeSummary = {
   sketchPointCount: number;
   sketchSegmentCount: number;
   children?: SketchForgeMcpShapeSummary[];
+  /** Placed solar panels only. Tilt 0 = flush with the roof; facing is which way a tilted frame faces. */
+  solarPanel?: { panelTypeId: string; tiltDeg: number; facing: string | null };
 };
 
 export type SketchForgeMcpSceneSummary = {
@@ -87,7 +91,9 @@ export type SketchForgeMcpCommandName =
   | "list_edges"
   | "apply_edge_treatment"
   | "inspect_errors"
-  | "capture_image";
+  | "capture_image"
+  /** Solar planner tools, handled by `components/solar/solarMcp.ts`. */
+  | `solar_${string}`;
 
 export type SketchForgeMcpCommand = {
   id: string;

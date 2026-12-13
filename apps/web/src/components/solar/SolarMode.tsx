@@ -1,8 +1,8 @@
 "use client";
 
 import "./solar.css";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { clearSkyClimate, climateMatchesSite, fetchNasaPowerClimate, yearSkySamples, type MonthlyClimate } from "@/lib/solar/climate";
+import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject } from "react";
+import { clearSkyClimate, climateMatchesSite, fetchNasaPowerClimate, parseClimateCsv, yearSkySamples, type MonthlyClimate } from "@/lib/solar/climate";
 import { heatMapPixels } from "@/lib/solar/heatMap";
 import { lengthDisplayUnit } from "@/lib/measurementUnits";
 import { PANEL_LAYOUT_DEFAULTS, fillRegion, poseRectOnFrame, rectsOverlap, type PanelRect } from "@/lib/solar/panelLayout";
@@ -52,6 +52,7 @@ import { readShowCompass, writeShowCompass } from "./viewPreferences";
 import { useSolarShading } from "./useSolarShading";
 import { useSolarBestAngle, type BestAngleTarget } from "./useSolarBestAngle";
 import type { SolarBestAngleView } from "./BestAngleSection";
+import { solarModeMcpHandler, useRenderWaiter, type SolarMcpHandler, type SolarModeMcpApi } from "./solarMcp";
 
 /** What the viewport needs to place its key light as the sun. */
 export type SolarSunLight = {
@@ -84,6 +85,8 @@ type SolarModeProps = {
   /** Hands the viewport the Place Panels pointer handler while that mode is on. */
   onPlaceControllerChange: (controller: SolarPlaceController | null) => void;
   onClose: () => void;
+  /** Where to register the `solar_*` MCP command handler while solar mode is open. */
+  mcpHandlerRef?: MutableRefObject<SolarMcpHandler | null>;
 };
 
 export type HeatMapPeriod = "year" | "month";
@@ -103,8 +106,12 @@ const climateCache = new Map<string, MonthlyClimate>();
 // doesn't run the worker again. Keyed by `analysisInputsKey`.
 let lastAnalysis: { key: string; analysedAt: string; result: ShadingResult } | null = null;
 
+function climateCacheKey(latitude: number, longitude: number) {
+  return `${latitude.toFixed(4)},${longitude.toFixed(4)}`;
+}
+
 async function siteClimate(latitude: number, longitude: number): Promise<{ climate: MonthlyClimate; note?: string }> {
-  const key = `${latitude.toFixed(4)},${longitude.toFixed(4)}`;
+  const key = climateCacheKey(latitude, longitude);
   const cached = climateCache.get(key);
   if (cached && climateMatchesSite(cached, latitude, longitude)) return { climate: cached };
   const controller = new AbortController();
@@ -180,7 +187,7 @@ function downloadCsv(text: string, fileName: string) {
   URL.revokeObjectURL(url);
 }
 
-export function SolarMode({ workspace, shapes, selectedIds, onSiteChange, onPanelTypesChange, onSolarDataChange, onShapesEdit, onSunChange, onHeatMapChange, onCompassChange, onPlaceControllerChange, onClose }: SolarModeProps) {
+export function SolarMode({ workspace, shapes, selectedIds, onSiteChange, onPanelTypesChange, onSolarDataChange, onShapesEdit, onSunChange, onHeatMapChange, onCompassChange, onPlaceControllerChange, onClose, mcpHandlerRef }: SolarModeProps) {
   // The site lives in the workspace settings (saved with the project and in .skf).
   const site = workspace.site ?? DEFAULT_SOLAR_SITE;
   const workspaceRef = useRef(workspace);
@@ -261,6 +268,26 @@ export function SolarMode({ workspace, shapes, selectedIds, onSiteChange, onPane
     });
     return request;
   }, [climateState, latitude, longitude, onSolarDataChange]);
+  // Fetch again (dropping this session's cache) or take CSV text; either way it replaces the climate.
+  const replaceClimate = useCallback(
+    async (csv?: string) => {
+      let request: Promise<{ climate: MonthlyClimate; note: string | null }>;
+      if (csv) {
+        request = Promise.resolve({ climate: { ...parseClimateCsv(csv, latitude, longitude), retrievedAt: new Date().toISOString() }, note: null });
+      } else {
+        climateCache.delete(climateCacheKey(latitude, longitude));
+        request = siteClimate(latitude, longitude).then(({ climate, note }) => ({ climate, note: note ?? null }));
+      }
+      climateRequest.current = request;
+      const state = await request;
+      if (climateRequest.current === request) {
+        setClimateState(state);
+        if (isSavableClimate(state.climate)) onSolarDataChange({ solarClimate: state.climate });
+      }
+      return state;
+    },
+    [latitude, longitude, onSolarDataChange],
+  );
   useEffect(() => {
     void loadClimate();
     // Only when the site moves; loadClimate itself changes once the climate arrives.
@@ -820,6 +847,48 @@ export function SolarMode({ workspace, shapes, selectedIds, onSiteChange, onPane
     analysed: Boolean(result),
     onExportCsv: () => yieldResult && downloadCsv(arrayYieldCsv(yieldResult, faceNames, panelTypes), "solar-yield.csv"),
   };
+
+  // SOLAR MCP: the `solar_*` tools read and drive this component through one handler.
+  const mcpApi = useRef<SolarModeMcpApi | null>(null);
+  mcpApi.current = {
+    site,
+    scale: { scale: workspace.scale, metresPerModelUnit: metresPerUnit },
+    year,
+    month,
+    hour,
+    setTime: (nextMonth, nextHour) => {
+      setPlaying(false);
+      setMonth(nextMonth);
+      setHour(nextHour);
+    },
+    climate,
+    climateNote: climateState?.note ?? null,
+    loadClimate,
+    replaceClimate,
+    shading: shading.state,
+    analyse: () => analyse("user"),
+    runKey: () => runRef.current?.key ?? null,
+    surfacesKey: surfacesSource?.key ?? null,
+    analysedAt: surfacesSource?.analysedAt || null,
+    stale,
+    restoreNote,
+    surfaces,
+    setSurfaces,
+    panelCountByFace: panelsByFace.map((list) => list.length),
+    totalPanels: panelShapes.length,
+    yieldResult,
+    faceNames,
+    panelTypes,
+  };
+  const waitForRender = useRenderWaiter();
+  useEffect(() => {
+    if (!mcpHandlerRef) return;
+    const handler = solarModeMcpHandler(() => mcpApi.current!, waitForRender);
+    mcpHandlerRef.current = handler;
+    return () => {
+      if (mcpHandlerRef.current === handler) mcpHandlerRef.current = null;
+    };
+  }, [mcpHandlerRef, waitForRender]);
 
   const panelItems = useMemo(() => panelShapes.map((shape) => ({ id: shape.id, panelTypeId: shape.solarPanel!.panelTypeId })), [panelShapes]);
 

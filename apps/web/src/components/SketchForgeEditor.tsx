@@ -3,6 +3,7 @@
 import { Check, Circle as CircleIcon, CloudUpload, Download, Eye, FolderOpen, Hexagon as HexagonIcon, Square as SquareIcon, Sun, Triangle as TriangleIcon, X } from "lucide-react";
 // SOLAR: solar planner UI (phase M mock-up)
 import { SolarMode, type SolarSunLight } from "@/components/solar/SolarMode";
+import { executeSolarMcpCommand, type SolarMcpEditorContext, type SolarMcpHandler } from "@/components/solar/solarMcp"; // SOLAR: solar_* MCP tools
 import type { SolarHeatMap } from "@/components/solar/solarHeatMap";
 import type { SolarCompass } from "@/components/solar/solarCompass";
 import type { SolarPlaceController } from "@/components/solar/panelPlacer";
@@ -5313,6 +5314,7 @@ function mcpShapeSummary(shape: WorkplaneShape): SketchForgeMcpShapeSummary {
     sketchPointCount: shape.sketchProfile?.points.length ?? 0,
     sketchSegmentCount: shape.sketchProfile?.segments.length ?? 0,
     children: shape.groupedShapes?.map(mcpShapeSummary),
+    ...(shape.solarPanel ? { solarPanel: { panelTypeId: shape.solarPanel.panelTypeId, tiltDeg: shape.solarPanel.tiltDeg ?? 0, facing: shape.solarPanel.facing ?? null } } : {}), // SOLAR:
   };
 }
 
@@ -5543,6 +5545,8 @@ export function SketchForgeEditor({
   const [solarHeatMap, setSolarHeatMap] = useState<SolarHeatMap | null>(null);
   const [solarCompass, setSolarCompass] = useState<SolarCompass | null>(null); // SOLAR: compass rose on the grid
   const [solarPlacer, setSolarPlacer] = useState<SolarPlaceController | null>(null);
+  const solarMcpHandlerRef = useRef<SolarMcpHandler | null>(null); // SOLAR: SolarMode's solar_* MCP handler
+  const solarMcpContextRef = useRef<(() => SolarMcpEditorContext) | null>(null); // SOLAR: set once updateProjectWorkspaceSettings exists
   // Dashboard snapshot: counts camera moves and solar overlay changes, so they refresh the snapshot too
   const [snapshotCameraRevision, setSnapshotCameraRevision] = useState(0);
   const snapshotViewRevisionRef = useRef(0);
@@ -6307,6 +6311,14 @@ export function SketchForgeEditor({
     },
     [onProjectWorkspaceChange, placementElevation, projectId],
   );
+  // SOLAR: what the solar_* MCP tools may use, rebuilt each render so a waiting command sees the latest state
+  solarMcpContextRef.current = () => ({
+    workspace: workspaceSettingsRef.current,
+    solarOpen: solarMode,
+    setSolarOpen: (open) => setSolarModeFor(open ? projectId ?? null : undefined),
+    saveSite: (site) => updateProjectWorkspaceSettings({ workspace: { ...workspaceSettingsRef.current, site }, snap: snapGridRef.current }),
+    handler: () => solarMcpHandlerRef.current,
+  });
 
   useEffect(() => {
     if (!projectId || !onProjectWorkspaceChange) return;
@@ -8025,6 +8037,7 @@ export function SketchForgeEditor({
       if (command.action === "get_scene") {
         return mcpSceneSnapshot(params.includeRawShapes === true);
       }
+      if (command.action.startsWith("solar_") && solarMcpContextRef.current) return await executeSolarMcpCommand(command.action, params, () => solarMcpContextRef.current!()); // SOLAR:
 
       if (command.action === "list_objects") {
         return { objects: currentShapes().map(mcpShapeSummary) };
@@ -9329,6 +9342,7 @@ export function SketchForgeEditor({
           onPlaceControllerChange={setSolarPlacer}
           onSunChange={setSolarSun}
           onClose={() => setSolarModeFor(undefined)}
+          mcpHandlerRef={solarMcpHandlerRef} // SOLAR: solar_* MCP tools
         />
       ) : null}
       {edgeModifier ? (

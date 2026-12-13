@@ -249,6 +249,115 @@ const tools = [
   },
 ];
 
+// Solar planner tools. They speak metres, degrees, compass bearings (clockwise from true
+// north: 90 = east, 180 = south) and kWh, and say so in their results. Months are 1–12;
+// hours are the site's local clock time (0–24 or "HH:MM"), on the 15th of the month.
+const faceRefSchema = {
+  anyOf: [{ type: "string" }, { type: "number" }],
+  description: "A face id from solar_list_faces (e.g. \"face-2\"), its 0-based index, or its name.",
+};
+const inputsKeySchema = {
+  type: "string",
+  description: "Optional inputsKey from the face list you used. If the model, site or climate has changed since, the call is refused instead of acting on the wrong face.",
+};
+const monthSchema = { anyOf: [{ type: "number" }, { type: "string" }], description: "Month 1–12 (or Jan..Dec)." };
+const hourSchema = { anyOf: [{ type: "number" }, { type: "string" }], description: "Local clock time at the site: 0–24 (14.5 = 14:30) or \"HH:MM\"." };
+const withEditor = (properties = {}, required) => ({
+  ...editorTargetSchema,
+  ...(required ? { required } : {}),
+  properties: { ...editorTargetSchema.properties, ...properties },
+});
+
+const solarTools = [
+  {
+    name: "solar_get_site",
+    description: "Read the project's solar site: name, latitude, longitude, IANA time zone and north angle (clockwise from the model's −Z/back axis to true north), plus the model scale in metres per model unit. Works with solar mode closed.",
+    inputSchema: withEditor(),
+  },
+  {
+    name: "solar_set_site",
+    description: "Change the project's solar site (saved in the project). Give any of name, latitude (−90..90), longitude (−180..180), timezone (IANA, e.g. Europe/London) and northAngleDeg (clockwise from the model's −Z/back axis to true north). Works with solar mode closed.",
+    inputSchema: withEditor({
+      name: { type: "string" },
+      latitude: { type: "number" },
+      longitude: { type: "number" },
+      timezone: { type: "string" },
+      northAngleDeg: { type: "number" },
+    }),
+  },
+  {
+    name: "solar_open",
+    description: "Open solar mode in the editor (sun view, roof analysis, panels, yield). Returns its status: site, time, climate source, analysis status and face count. A project with a saved analysis starts re-running it on opening; solar_analyse waits for it.",
+    inputSchema: withEditor(),
+  },
+  {
+    name: "solar_close",
+    description: "Close solar mode. Everything solar stays saved in the project.",
+    inputSchema: withEditor(),
+  },
+  {
+    name: "solar_set_time",
+    description: "Set solar mode's month and local clock time, so the viewport's sun and shadows (and sketchforge_capture_image) show that moment. Returns the sun's altitude and azimuth.",
+    inputSchema: withEditor({ month: monthSchema, hour: hourSchema }),
+  },
+  {
+    name: "solar_sun_position",
+    description: "Sun altitude and azimuth (clockwise from true north) at the site for a month and local clock time on the 15th, with sunrise, sunset and day length. Month and hour default to solar mode's time when it is open. Works with solar mode closed.",
+    inputSchema: withEditor({ month: monthSchema, hour: hourSchema, year: { type: "number", description: "Defaults to this year." } }),
+  },
+  {
+    name: "solar_get_climate",
+    description: "The climate the solar figures use: source (NASA POWER, CSV or clear sky), monthly mean GHI (kWh/m² per day and per month) and air temperature (°C). With solar mode closed, returns what is saved in the project.",
+    inputSchema: withEditor(),
+  },
+  {
+    name: "solar_load_climate",
+    description: "Replace the climate: fetch NASA POWER again, or pass csv text with a header row and 12 rows (columns month, ghi_kwh_m2_day or ghi_kwh_m2_month, optional temp_c). Saved in the project. Run solar_analyse afterwards for new face figures. Needs solar mode.",
+    inputSchema: withEditor({ csv: { type: "string", description: "Optional monthly climate CSV. Omit to refetch NASA POWER." } }),
+  },
+  {
+    name: "solar_analyse",
+    description: "Run the roof shading analysis (sun and sky rays over a year) and wait for it: can take tens of seconds on a big model. Returns the roof faces as solar_list_faces does, with the analysis inputsKey. Reuses this tab's result when nothing changed. Needs solar mode.",
+    inputSchema: withEditor(),
+  },
+  {
+    name: "solar_list_faces",
+    description: "Roof faces from the current analysis: id, name, enabled (used for panels), tilt, azimuth (clockwise from true north), area m², annual kWh/m² with and without shading, shading loss %, sky view factor, panel count, plus the analysis inputsKey and whether it is stale. Needs solar mode and an analysis.",
+    inputSchema: withEditor(),
+  },
+  {
+    name: "solar_update_face",
+    description: "Rename a roof face and/or tick (enabled: true) or untick it as a place for panels. Saved in the project. A blank name goes back to the automatic one.",
+    inputSchema: withEditor({ face: faceRefSchema, name: { type: "string" }, enabled: { type: "boolean" }, inputsKey: inputsKeySchema }, ["face"]),
+  },
+  {
+    name: "solar_face_monthly",
+    description: "Monthly kWh/m² on one roof face (or every face when face is omitted), with and without shading.",
+    inputSchema: withEditor({ face: faceRefSchema, inputsKey: inputsKeySchema }),
+  },
+  {
+    name: "solar_get_yield",
+    description: "Yield of the placed panels: annual and monthly kWh, kWp, kWh/kWp and shading loss, in total and per group (roof face or panel angle). Each panel's shading is traced from its own surface. Set perPanel for a row per panel. Needs solar mode.",
+    inputSchema: withEditor({ perPanel: { type: "boolean", description: "Add a row per panel (can be long)." } }),
+  },
+  {
+    name: "solar_export_csv",
+    description: "Return CSV text: kind \"yield\" (monthly kWh of the placed panels, per group; the default) or \"faces\" (monthly kWh/m² per roof face).",
+    inputSchema: withEditor({ kind: { type: "string", enum: ["yield", "faces"] }, inputsKey: inputsKeySchema }),
+  },
+];
+tools.push(...solarTools);
+
+/** Default wait per solar tool, ms. The analysis runs in a worker and can be slow on big models. */
+const solarTimeouts = {
+  solar_open: 30000,
+  solar_get_climate: 30000,
+  solar_load_climate: 30000,
+  solar_analyse: 150000,
+  solar_get_yield: 45000,
+  solar_export_csv: 45000,
+};
+
 function bridgeUrl() {
   return new URL(MCP_ROUTE, baseUrl);
 }
@@ -332,6 +441,9 @@ async function callTool(name, args) {
     case "sketchforge_capture_image":
       return bridgeCommand("capture_image", args, 30000);
     default:
+      if (solarTools.some((tool) => tool.name === name)) {
+        return bridgeCommand(name, args, solarTimeouts[name] ?? 15000);
+      }
       throw new Error(`Unknown tool: ${name}`);
   }
 }
