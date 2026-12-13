@@ -72,6 +72,6 @@ The user's project in the dev server (editor 98781, north 233°, NASA POWER clim
 
 ## For later phases
 
-- **Desktop app.** Exposing MCP there needs a local-only, opt-in setting (off by default) rather than just removing the `NODE_ENV` checks. It would cover the relay route and the editor's poll loop. The desktop app serves a static export, so the relay would have to move into the Electron main process (or a small local server it starts). It's a session of its own, waiting on the user's decision.
+- **Desktop app.** The desktop app runs the Next standalone server on 127.0.0.1 (`apps/desktop/main.cjs`), so the relay route is already there. Only the `NODE_ENV === "production"` checks in the route and in the editor's poll loop switch it off. Exposing MCP would need a local-only, opt-in setting (off by default) that the main process passes to the server (for example an env var) and the editor can read. It's a session of its own, waiting on the user's decision.
 - **Session 9** (site presets): when obstacles exist, a `solar_add_obstacle` tool is the next MCP addition (see the plan's table).
 - **6b:** strings and inverters can build on `solar_get_yield`'s groups.

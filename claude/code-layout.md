@@ -149,7 +149,7 @@ thumbnails, updates and the MCP relay.
 
 | File | Role |
 | --- | --- |
-| `main.cjs` | Creates the window, tray/menu, loads the static-exported web build, opens external links in the browser, and wires IPC (`sketchforge:get-version`, `check-for-updates`, `install-update`) via `electron-updater`. |
+| `main.cjs` | Creates the window, tray/menu, starts the standalone Next server (`apps/web/server.js`) on 127.0.0.1 and loads it, opens external links in the browser, and wires IPC (`sketchforge:get-version`, `check-for-updates`, `install-update`) via `electron-updater`. |
 | `preload.cjs` | `contextBridge` → `window.sketchforgeDesktop`. |
 | `dev.mjs` | Runs Next dev + Electron together (`npm run desktop:dev`). |
 | `build-web.mjs` | Standalone server build for packaging (`npm run desktop:web:build`). |
