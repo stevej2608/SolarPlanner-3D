@@ -1,6 +1,7 @@
 import type { Vec3 } from "@/lib/solar/planarFaces";
 import { fillRegion, panelAt, pointInOutline, rayOnPlane, rectContains, rectQuads, type LayoutSpec, type PanelRect } from "@/lib/solar/panelLayout";
 import type { AnalysedFace } from "@/lib/solar/panelYield";
+import { placeFailureMessage, planPlacement, type PlaceRequest } from "@/lib/solar/placeOnFace";
 import type { SolarPanelPreview } from "./solarPanelPreview";
 
 // Place Panels mode. The viewport sends pointer rays here through a `// SOLAR:` hook;
@@ -128,18 +129,18 @@ export function createPanelPlacer(getContext: () => PlacerContext | null): Solar
           const current = drag;
           drag = null;
           if (!current) return false;
-          if (current.moved) {
-            const rects = dragRects(context, current);
-            if (rects.length) context.onPlace(current.faceIndex, rects);
-            else context.onNote("No panel fits in that area: drag a larger rectangle, or lower the edge setback.");
-          } else if (current.removeId) {
+          if (!current.moved && current.removeId) {
             context.onRemove([current.removeId]);
           } else {
+            // A drag fills the dragged rectangle; a click places one panel there.
+            const request: PlaceRequest = current.moved
+              ? { kind: "fill", region: { u0: current.a0, v0: current.b0, u1: current.a1, v1: current.b1 } }
+              : { kind: "at", a: current.a0, b: current.b0 };
             const spec = context.specFor(current.faceIndex);
-            const result = spec ? panelAt(context.faces[current.faceIndex].outline, current.a0, current.b0, spec, existing(context, current.faceIndex)) : null;
-            if (!result) context.onNote("Can't place a panel on this face.");
-            else if (result.ok) context.onPlace(current.faceIndex, [result.rect]);
-            else context.onNote(result.reason === "overlap" ? "Too close to another panel (or inside its row gap)." : "Too close to the edge of the roof face (see the edge setback).");
+            const plan = spec ? planPlacement(context.faces[current.faceIndex].outline, spec, existing(context, current.faceIndex), request) : null;
+            if (!plan) context.onNote("Can't place a panel on this face.");
+            else if (plan.ok) context.onPlace(current.faceIndex, plan.rects);
+            else context.onNote(placeFailureMessage(plan.reason, request));
           }
           show(null);
           return true;

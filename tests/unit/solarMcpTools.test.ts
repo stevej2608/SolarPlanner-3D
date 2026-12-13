@@ -13,11 +13,21 @@ import {
   yieldView,
 } from "@/lib/solar/mcpTools";
 import type { ArrayYield } from "@/lib/solar/panelYield";
-import { BUILT_IN_PANEL_TYPES } from "@/lib/solar/panelTypes";
+import { BUILT_IN_PANEL_TYPES, panelLibrary, projectPanelTypes } from "@/lib/solar/panelTypes";
 import { DEFAULT_SOLAR_SITE } from "@/lib/solar/site";
 import type { SolarSurface } from "@/lib/solar/surfaces";
 import { executeSolarMcpCommand, solarModeMcpHandler, type RenderWaiter, type SolarMcpEditorContext, type SolarModeMcpApi } from "@/components/solar/solarMcp";
 import type { SolarShadingState } from "@/components/solar/useSolarShading";
+import { faceOutline, panelPose, poseRectOnFrame, type FaceFrame } from "@/lib/solar/panelLayout";
+import { DEFAULT_PANEL_PLACEMENT, mountSpec, normalizePanelPlacement } from "@/lib/solar/panelMount";
+import type { AnalysedFace } from "@/lib/solar/panelYield";
+import { mcpFacingArg, parsePanelTypePatch, parsePlacementPatch } from "@/lib/solar/mcpTools";
+
+// A flat 10 m × 6 m roof, 1 model unit = 1 m, for the panel tools.
+const frame: FaceFrame = { origin: [0, 3, 0], u: [1, 0, 0], v: [0, 0, -1], normal: [0, 1, 0] };
+const outline = faceOutline(frame, [-5, 3, -3, -5, 3, 3, 5, 3, 3, -5, 3, -3, 5, 3, 3, 5, 3, -3]);
+const flatSpec = mountSpec(BUILT_IN_PANEL_TYPES[0], "portrait", { tiltDeg: 0, facing: "downslope" }, { axis: "v", sign: -1 }, 1, 0.3, 0);
+let panelCounter = 0;
 
 const twelve = (value: number) => new Array(12).fill(value);
 
@@ -223,7 +233,7 @@ describe("solar MCP bridge", () => {
     };
     api = {
       site: DEFAULT_SOLAR_SITE,
-      scale: { scale: "1:100", metresPerModelUnit: 0.1 },
+      scale: { scale: "1:1000 (m)", metresPerModelUnit: 1 },
       year: 2026,
       month: 5,
       hour: 14,
@@ -251,6 +261,25 @@ describe("solar MCP bridge", () => {
       yieldResult: null,
       faceNames: [],
       panelTypes: [...BUILT_IN_PANEL_TYPES],
+      // Like SolarMode: only project types are saved, and the library lists built-ins first.
+      setPanelTypes: (library) => setTimeout(() => render({ panelTypes: panelLibrary(projectPanelTypes(library)) })),
+      panelShapes: [],
+      faces: [{ outline, shading: {} as AnalysedFace["shading"] }, { outline, shading: {} as AnalysedFace["shading"] }],
+      faceSpecs: [flatSpec, flatSpec],
+      panelsByFace: [[], []],
+      placement: { ...DEFAULT_PANEL_PLACEMENT },
+      placeType: BUILT_IN_PANEL_TYPES[0],
+      updatePlacement: (patch) => setTimeout(() => render({ placement: normalizePanelPlacement({ ...api.placement, ...patch })! })),
+      editShapes: (edit) =>
+        setTimeout(() => {
+          const panelShapes = edit(api.panelShapes);
+          // Stand-in for SolarMode's panelsByFace: everything is on face 0.
+          render({ panelShapes, panelsByFace: [panelShapes.map((shape) => ({ id: shape.id, rect: poseRectOnFrame(outline.frame, panelPose(shape)) })), []] });
+        }),
+      removePanels: (ids) => api.editShapes((current) => current.filter((shape) => !ids.includes(shape.id)), "remove"),
+      retypePanels: () => undefined,
+      newPanelId: () => `panel-${++panelCounter}`,
+      remountContext: { latitude: 51.5, northAngleDeg: 0, metresPerUnit: 1 },
       ...initial,
     };
     return { handler: solarModeMcpHandler(() => api, waitFor), get: () => api, render };
@@ -290,5 +319,65 @@ describe("solar MCP bridge", () => {
     expect(sun).toMatchObject({ month: 12, clock: "09:00" });
     await new Promise((resolve) => setTimeout(resolve, 5));
     expect(get()).toMatchObject({ month: 11, hour: 9 });
+  });
+
+  it("checks panel type and placement arguments", () => {
+    expect(parsePanelTypePatch({ wattsPeak: 420, efficiency: 21.5, widthM: 1.13 })).toEqual({ wattsPeak: 420, efficiency: 0.215, width: 1.13 });
+    expect(() => parsePanelTypePatch({ wattsPeak: 5000 })).toThrow(/at most 1500/);
+    expect(() => parsePanelTypePatch({ colour: "red" })).toThrow(/#rrggbb/);
+    expect(parsePlacementPatch({ tiltDeg: 15, facing: "east", rowGapM: "auto" }, BUILT_IN_PANEL_TYPES)).toEqual({ tiltDeg: 15, facing: "east", rowGapM: null });
+    expect(() => parsePlacementPatch({ panelTypeId: "nope" }, BUILT_IN_PANEL_TYPES)).toThrow(/solar_list_panel_types/);
+    expect(() => mcpFacingArg({ facing: "south" })).toThrow(/downslope/);
+  });
+
+  it("fills a face only with a current inputsKey and a ticked face, as one shape edit", async () => {
+    const fake = fakeSolarMode({ surfaces: [surface(0), surface(1, { enabled: false })], surfacesKey: "key-1" });
+    await expect(fake.handler("solar_fill_face", { face: "face-0" })).rejects.toThrow(/Give inputsKey/);
+    await expect(fake.handler("solar_fill_face", { face: "face-0", inputsKey: "old" })).rejects.toThrow(/inputsKey differs/);
+    await expect(fake.handler("solar_fill_face", { face: "face-1", inputsKey: "key-1" })).rejects.toThrow(/unticked/);
+    const filled = (await fake.handler("solar_fill_face", { face: "face-0", inputsKey: "key-1", region: { u0M: -5, v0M: -3, u1M: 0, v1M: 3 } })) as {
+      placed: number;
+      panels: { faceId: string; uM: number }[];
+    };
+    expect(filled.placed).toBeGreaterThan(2);
+    expect(fake.get().panelShapes).toHaveLength(filled.placed);
+    expect(filled.panels.every((panel) => panel.faceId === "face-0" && panel.uM < 0)).toBe(true);
+    // The other half has room; a spot on a placed panel doesn't.
+    const clash = filled.panels[0];
+    await expect(fake.handler("solar_place_panel", { face: 0, inputsKey: "key-1", uM: clash.uM, vM: 0 })).rejects.toThrow(/another panel|edge/);
+    const one = (await fake.handler("solar_place_panel", { face: 0, inputsKey: "key-1", uM: 2.5, vM: 0 })) as { placed: number };
+    expect(one.placed).toBe(1);
+  });
+
+  it("re-mounts and removes panels by id, face or all", async () => {
+    const fake = fakeSolarMode({ surfaces: [surface(0), surface(1)], surfacesKey: "key-1" });
+    await fake.handler("solar_fill_face", { face: 0, inputsKey: "key-1" });
+    const ids = fake.get().panelShapes.map((shape) => shape.id);
+    await expect(fake.handler("solar_update_panels", { ids: ["nope"], tiltDeg: 10 })).rejects.toThrow(/Not placed panels/);
+    const updated = (await fake.handler("solar_update_panels", { ids: ids.slice(0, 2), tiltDeg: 25, facing: "downslope" })) as { panels: { mountTiltDeg: number }[] };
+    expect(updated.panels.map((panel) => panel.mountTiltDeg)).toEqual([25, 25]);
+    expect(fake.get().panelShapes.filter((shape) => shape.kind === "wedge")).toHaveLength(2);
+    const removed = (await fake.handler("solar_remove_panels", { ids: [ids[0]] })) as { removed: number; totalPanels: number };
+    expect(removed).toMatchObject({ removed: 1, totalPanels: ids.length - 1 });
+    await fake.handler("solar_remove_panels", { all: true });
+    expect(fake.get().panelShapes).toHaveLength(0);
+  });
+
+  it("manages the panel library and placement settings", async () => {
+    const fake = fakeSolarMode();
+    // Cloning puts the copy right after its original; the saved library lists built-ins first.
+    const created = (await fake.handler("solar_create_panel_type", { name: "Roof 440", wattsPeak: 440, efficiency: 22.5 })) as { created: { id: string; builtIn: boolean; widthM: number } };
+    expect(created.created).toMatchObject({ builtIn: false, widthM: BUILT_IN_PANEL_TYPES[0].width });
+    const id = created.created.id;
+    await expect(fake.handler("solar_edit_panel_type", { id: BUILT_IN_PANEL_TYPES[0].id, wattsPeak: 410 })).rejects.toThrow(/read-only/);
+    const edited = (await fake.handler("solar_edit_panel_type", { id, name: "Roof 445", wattsPeak: 445 })) as { updated: { name: string; wattsPeak: number } };
+    expect(edited.updated).toMatchObject({ name: "Roof 445", wattsPeak: 445 });
+    const list = (await fake.handler("solar_list_panel_types", {})) as { types: { id: string }[] };
+    expect(list.types.map((type) => type.id)).toContain(id);
+    const placement = (await fake.handler("solar_set_placement", { panelTypeId: id, tiltDeg: 12.34, orientation: "landscape" })) as { tiltDeg: number; orientation: string };
+    expect(placement).toMatchObject({ tiltDeg: 12.3, orientation: "landscape" });
+    const deleted = (await fake.handler("solar_delete_panel_type", { id })) as { deleted: string };
+    expect(deleted.deleted).toBe(id);
+    expect(fake.get().panelTypes.some((type) => type.id === id)).toBe(false);
   });
 });

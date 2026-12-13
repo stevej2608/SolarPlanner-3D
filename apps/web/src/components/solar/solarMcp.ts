@@ -33,7 +33,11 @@ import type { PanelType } from "@/lib/solar/panelTypes";
 import { DEFAULT_SOLAR_SITE, metresPerModelUnit, patchSolarSite, type SolarSite } from "@/lib/solar/site";
 import { renameSurface, surfaceIrradiationCsv, type SolarSurface } from "@/lib/solar/surfaces";
 import { lengthDisplayUnit } from "@/lib/measurementUnits";
-import type { WorkplaneWorkspaceSettings } from "@/types/sketchforge";
+import type { WorkplaneShape, WorkplaneWorkspaceSettings } from "@/types/sketchforge";
+import type { AnalysedFace } from "@/lib/solar/panelYield";
+import type { PanelRect } from "@/lib/solar/panelLayout";
+import type { MountSpec, PanelPlacementSettings, RemountContext } from "@/lib/solar/panelMount";
+import { PANEL_ACTIONS } from "./solarMcpPanels";
 import type { SolarShadingState } from "./useSolarShading";
 
 export type SolarMcpParams = Record<string, unknown>;
@@ -165,6 +169,24 @@ export type SolarModeMcpApi = {
   setSurfaces: (surfaces: SolarSurface[]) => void;
   panelCountByFace: number[];
   totalPanels: number;
+  // Panels (session 10b)
+  setPanelTypes: (library: PanelType[]) => void;
+  /** Placed panel shapes, hidden ones included. */
+  panelShapes: WorkplaneShape[];
+  /** Analysed faces (outlines) and the layout spec for the next panel on each, by face index. */
+  faces: AnalysedFace[];
+  faceSpecs: MountSpec[];
+  /** Panels over each face: ids and footprints in the face plane (model units). */
+  panelsByFace: { id: string; rect: PanelRect }[][];
+  placement: PanelPlacementSettings;
+  placeType: PanelType;
+  updatePlacement: (patch: Partial<PanelPlacementSettings>) => void;
+  /** One undoable shape edit. */
+  editShapes: (edit: (shapes: WorkplaneShape[]) => WorkplaneShape[], message: string) => void;
+  removePanels: (ids: string[]) => void;
+  retypePanels: (items: { id: string; panelTypeId: string }[]) => void;
+  newPanelId: () => string;
+  remountContext: RemountContext;
   yieldResult: ArrayYield | null;
   faceNames: string[];
   panelTypes: PanelType[];
@@ -374,8 +396,11 @@ export function solarModeMcpHandler(get: () => SolarModeMcpApi, waitFor: RenderW
         return { kind, fileName: "solar-yield.csv", csv: arrayYieldCsv(api.yieldResult!, api.faceNames, api.panelTypes) };
       }
 
-      default:
+      default: {
+        const panelAction = PANEL_ACTIONS[action];
+        if (panelAction) return panelAction(params, get, waitFor);
         throw new SolarMcpError(`Unknown solar action ${action}`);
+      }
     }
   };
 }

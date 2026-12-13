@@ -103,7 +103,7 @@ Grouped by concern (each has a matching `tests/unit/<name>.test.ts` in most case
   - `appTheme.ts`, `appUpdates.ts`, `challenges.ts`, `utils.ts` (`cn` helper).
 - **MCP bridge**
   - `sketchforgeMcpProtocol.ts` (command/result types), `sketchforgeMcpStore.ts` (in-memory server-side editor registry and command queue).
-  - Solar tools (`solar_*`): `lib/solar/mcpTools.ts` (argument checks, unit-labelled results) and `components/solar/solarMcp.ts` (the editor forwards `solar_*` actions there; `SolarMode` registers a handler while open).
+  - Solar tools (`solar_*`): `lib/solar/mcpTools.ts` (argument checks, unit-labelled results), `components/solar/solarMcp.ts` (the editor forwards `solar_*` actions there; `SolarMode` registers a handler while open) and `components/solar/solarMcpPanels.ts` (panel library and placing). Placement itself is `lib/solar/placeOnFace.ts`.
 
 ### `src/workers/`
 

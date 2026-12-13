@@ -5,18 +5,16 @@ import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObjec
 import { clearSkyClimate, climateMatchesSite, fetchNasaPowerClimate, parseClimateCsv, yearSkySamples, type MonthlyClimate } from "@/lib/solar/climate";
 import { heatMapPixels } from "@/lib/solar/heatMap";
 import { lengthDisplayUnit } from "@/lib/measurementUnits";
-import { PANEL_LAYOUT_DEFAULTS, fillRegion, poseRectOnFrame, rectsOverlap, type PanelRect } from "@/lib/solar/panelLayout";
+import { PANEL_LAYOUT_DEFAULTS, poseRectOnFrame, rectsOverlap, type PanelRect } from "@/lib/solar/panelLayout";
 import {
   DEFAULT_PANEL_PLACEMENT,
   autoRowGap,
   axisVector,
-  clampTilt,
   designSunDirection,
   facingAxis,
   moduleSides,
   mountRise,
   mountSpec,
-  mountedPanelShape,
   normalizePanelPlacement,
   PANEL_MOUNT_LIMITS,
   panelMatchesType,
@@ -33,6 +31,7 @@ import { defaultPanelTypeId, findPanelType, panelLibrary, projectPanelTypes, typ
 import { angleReport, gridTotals, mountOptions, seasonMonths, type Season } from "@/lib/solar/bestAngle";
 import { analysedFaces, arrayYield, arrayYieldCsv, optimalOrientation, panelFaceIndex, panelOccluders, panelPoseKey, panelsThatCouldShade, placedPanels, sceneForPanel, tracedShadingFactors } from "@/lib/solar/panelYield";
 import { buildRayScene } from "@/lib/solar/rayScene";
+import { panelShapesFor, placeFailureMessage, planPlacement, remountPanels } from "@/lib/solar/placeOnFace";
 import { analysisInputsKey, isSavableClimate, sameSavedAnalysis, savedSurfaceChoices, surfaceChoicesFromSaved, type SavedSolarAnalysis } from "@/lib/solar/projectData";
 import { cellValues, valueRange, type ShadingResult } from "@/lib/solar/shading";
 import { DEFAULT_SOLAR_SITE, metresPerModelUnit, patchSolarSite, type SolarSite } from "@/lib/solar/site";
@@ -504,9 +503,7 @@ export function SolarMode({ workspace, shapes, selectedIds, onSiteChange, onPane
       const face = faces[faceIndex];
       const spec = faceSpecsRef.current[faceIndex];
       if (!face || !spec || rects.length === 0) return;
-      const added = rects.map((rect) =>
-        mountedPanelShape(face.outline.frame, rect, spec, { id: newPanelId(), name: placeType.name, colour: placeType.colour, panelTypeId: placeType.id, metresPerUnit }),
-      );
+      const added = panelShapesFor(face.outline.frame, rects, spec, { name: placeType.name, colour: placeType.colour, panelTypeId: placeType.id, metresPerUnit, newId: newPanelId });
       setPlaceNote(null);
       onShapesEdit((current) => [...current, ...added], `Placed ${added.length} panel${added.length === 1 ? "" : "s"}`);
     },
@@ -598,9 +595,10 @@ export function SolarMode({ workspace, shapes, selectedIds, onSiteChange, onPane
     if (!face) return;
     const spec = faceSpecs[faceIndex];
     if (!spec) return;
-    const rects = fillRegion(face.outline, spec, panelsByFace[faceIndex]?.map((panel) => panel.rect) ?? []);
-    if (rects.length) addPanels(faceIndex, rects);
-    else setPlaceNote(`No room for another ${placeType.name} on ${surfaces[faceIndex]?.name ?? "this face"}.`);
+    const request = { kind: "fill" } as const;
+    const plan = planPlacement(face.outline, spec, panelsByFace[faceIndex]?.map((panel) => panel.rect) ?? [], request);
+    if (plan.ok) addPanels(faceIndex, plan.rects);
+    else setPlaceNote(placeFailureMessage(plan.reason, request, { face: surfaces[faceIndex]?.name, type: placeType.name }));
   };
 
   // Selected panels: re-mount them, and the change becomes the default for the next panel.
@@ -611,18 +609,7 @@ export function SolarMode({ workspace, shapes, selectedIds, onSiteChange, onPane
   const remountSelected = (patch: { tiltDeg?: number; facing?: PanelMount["facing"]; orientation?: PanelPlacementSettings["orientation"] }) => {
     const ids = new Set(selectedPanels.map((shape) => shape.id));
     if (ids.size === 0) return;
-    onShapesEdit(
-      (current) =>
-        current.map((shape) => {
-          if (!ids.has(shape.id) || !shape.solarPanel) return shape;
-          const type = findPanelType(panelTypes, shape.solarPanel.panelTypeId);
-          if (!type) return shape;
-          const now = panelMountOf(shape);
-          const nextMount = { tiltDeg: clampTilt(patch.tiltDeg ?? now.tiltDeg), facing: patch.facing ?? now.facing };
-          return remountPanelShape(shape, type, nextMount, patch.orientation ?? panelOrientationOf(shape, remountContext), remountContext);
-        }),
-      `Re-mounted ${ids.size} panel${ids.size === 1 ? "" : "s"}`,
-    );
+    onShapesEdit((current) => remountPanels(current, ids, patch, panelTypes, remountContext), `Re-mounted ${ids.size} panel${ids.size === 1 ? "" : "s"}`);
     updateSettings(patch);
   };
   const pickUpSettings = () => {
@@ -876,6 +863,19 @@ export function SolarMode({ workspace, shapes, selectedIds, onSiteChange, onPane
     setSurfaces,
     panelCountByFace: panelsByFace.map((list) => list.length),
     totalPanels: panelShapes.length,
+    setPanelTypes,
+    panelShapes,
+    faces,
+    faceSpecs,
+    panelsByFace,
+    placement: settings,
+    placeType,
+    updatePlacement: updateSettings,
+    editShapes: onShapesEdit,
+    removePanels,
+    retypePanels,
+    newPanelId,
+    remountContext,
     yieldResult,
     faceNames,
     panelTypes,

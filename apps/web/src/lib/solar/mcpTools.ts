@@ -6,7 +6,10 @@
 import type { MonthlyClimate } from "./climate";
 import { DAYS_IN_MONTH } from "./climate";
 import type { ArrayYield } from "./panelYield";
-import { findPanelType, type PanelType } from "./panelTypes";
+import { panelPose, type PanelOrientation } from "./panelLayout";
+import { PANEL_FACINGS, PANEL_MOUNT_LIMITS, isPanelFacing, panelMountOf, panelOrientationOf, type PanelFacing, type PanelPlacementSettings, type RemountContext } from "./panelMount";
+import { PANEL_TYPE_LIMITS, findPanelType, panelArea, panelTypeIssues, type PanelType, type PanelTypeSpec } from "./panelTypes";
+import type { WorkplaneShape } from "@/types/sketchforge";
 import { isValidTimeZone, MAX_SITE_NAME_LENGTH, normalizeNorthAngle, type SolarSite } from "./site";
 import { compassPoint, type SolarSurface } from "./surfaces";
 import { MONTH_NAMES, sunAtClock, sunriseSunset } from "./sunView";
@@ -286,5 +289,136 @@ export function yieldView(
           })),
         }
       : {}),
+  };
+}
+
+// ---------------------------------------------------------------- panel library and placing
+
+export function panelTypeView(type: PanelType, inUse = 0) {
+  return {
+    id: type.id,
+    name: type.name,
+    builtIn: type.builtIn,
+    wattsPeak: type.wattsPeak,
+    efficiencyPct: round(type.efficiency * 100),
+    widthM: type.width,
+    heightM: type.height,
+    areaM2: round(panelArea(type), 2),
+    tempCoefficientPctPerC: type.tempCoefficient,
+    colour: type.colour,
+    panelsUsingIt: inUse,
+    issues: panelTypeIssues(type).map((issue) => issue.message),
+  };
+}
+
+/** Panel type fields from MCP arguments: sizes in metres, efficiency as a fraction or a percent. */
+export function parsePanelTypePatch(params: Record<string, unknown>): Partial<PanelTypeSpec> {
+  const patch: Partial<PanelTypeSpec> = {};
+  const name = mcpStringArg(params, "name");
+  if (name !== undefined) {
+    if (!name.trim()) throw new SolarMcpError("name can't be blank");
+    patch.name = name;
+  }
+  const limits = PANEL_TYPE_LIMITS;
+  const watts = mcpNumberArg(params, "wattsPeak", limits.wattsPeak);
+  if (watts !== undefined) patch.wattsPeak = watts;
+  const efficiency = mcpNumberArg(params, "efficiency", { min: 0.01, max: 50 });
+  if (efficiency !== undefined) {
+    const fraction = efficiency > 1 ? efficiency / 100 : efficiency;
+    if (fraction < limits.efficiency.min || fraction > limits.efficiency.max) throw new SolarMcpError("efficiency must be 1–50 % (0.01–0.5)");
+    patch.efficiency = fraction;
+  }
+  const width = mcpNumberArg(params, "widthM", limits.width);
+  if (width !== undefined) patch.width = width;
+  const height = mcpNumberArg(params, "heightM", limits.height);
+  if (height !== undefined) patch.height = height;
+  const coefficient = mcpNumberArg(params, "tempCoefficientPctPerC", limits.tempCoefficient);
+  if (coefficient !== undefined) patch.tempCoefficient = coefficient;
+  const colour = mcpStringArg(params, "colour");
+  if (colour !== undefined) {
+    if (!/^#[0-9a-f]{6}$/i.test(colour)) throw new SolarMcpError("colour must be #rrggbb");
+    patch.colour = colour;
+  }
+  return patch;
+}
+
+export function mcpFacingArg(params: Record<string, unknown>, key = "facing"): PanelFacing | undefined {
+  const value = mcpStringArg(params, key);
+  if (value === undefined) return undefined;
+  if (!isPanelFacing(value)) throw new SolarMcpError(`${key} must be one of ${PANEL_FACINGS.join(", ")}`);
+  return value;
+}
+
+export function mcpOrientationArg(params: Record<string, unknown>, key = "orientation"): PanelOrientation | undefined {
+  const value = mcpStringArg(params, key);
+  if (value === undefined) return undefined;
+  if (value !== "portrait" && value !== "landscape") throw new SolarMcpError(`${key} must be portrait or landscape`);
+  return value;
+}
+
+/** A `solar_set_placement` patch. `rowGapM: null` (or "auto") goes back to the automatic gap. */
+export function parsePlacementPatch(params: Record<string, unknown>, library: readonly PanelType[]): Partial<PanelPlacementSettings> {
+  const patch: Partial<PanelPlacementSettings> = {};
+  const typeId = mcpStringArg(params, "panelTypeId");
+  if (typeId !== undefined) {
+    if (!findPanelType(library, typeId)) throw new SolarMcpError(`No panel type ${typeId}: see solar_list_panel_types`);
+    patch.panelTypeId = typeId;
+  }
+  const orientation = mcpOrientationArg(params);
+  if (orientation) patch.orientation = orientation;
+  const setback = mcpNumberArg(params, "setbackM", PANEL_MOUNT_LIMITS.setbackM);
+  if (setback !== undefined) patch.setbackM = setback;
+  const tilt = mcpNumberArg(params, "tiltDeg", PANEL_MOUNT_LIMITS.tiltDeg);
+  if (tilt !== undefined) patch.tiltDeg = tilt;
+  const facing = mcpFacingArg(params);
+  if (facing) patch.facing = facing;
+  if ("rowGapM" in params) {
+    const raw = params.rowGapM;
+    patch.rowGapM = raw === null || raw === "auto" ? null : mcpNumberArg(params, "rowGapM", PANEL_MOUNT_LIMITS.rowGapM)!;
+  }
+  if (Object.keys(patch).length === 0) throw new SolarMcpError("Give at least one of panelTypeId, orientation, setbackM, tiltDeg, facing, rowGapM");
+  return patch;
+}
+
+export function placementView(settings: PanelPlacementSettings, type: PanelType) {
+  return {
+    panelTypeId: type.id,
+    panelTypeName: type.name,
+    orientation: settings.orientation,
+    setbackM: settings.setbackM,
+    tiltDeg: settings.tiltDeg,
+    facing: settings.facing,
+    rowGapM: settings.rowGapM,
+    notes: {
+      tiltDeg: "0 = flush with the roof; above 0 the panel sits on a tilt frame (a wedge)",
+      facing: "which way a tilted frame faces: downslope, upslope, east or west (on a flat roof downslope means toward the equator)",
+      rowGapM: "space between rows of tilted panels; null = worked out from the winter sun",
+      orientation: "portrait = long side up the panel",
+    },
+  };
+}
+
+/** A placed panel for MCP: where it is on its face (metres in the face's u/v), its type and mount. */
+export function panelView(
+  shape: WorkplaneShape,
+  options: { library: readonly PanelType[]; faceId: string | null; uM: number | null; vM: number | null; northAngleDeg: number; remount: RemountContext },
+) {
+  const pose = panelPose(shape, options.northAngleDeg);
+  const mount = panelMountOf(shape);
+  const type = findPanelType(options.library, shape.solarPanel?.panelTypeId);
+  return {
+    id: shape.id,
+    panelTypeId: shape.solarPanel?.panelTypeId ?? null,
+    panelTypeName: type?.name ?? null,
+    kWp: type ? type.wattsPeak / 1000 : null,
+    faceId: options.faceId,
+    uM: options.uM === null ? null : round(options.uM, 2),
+    vM: options.vM === null ? null : round(options.vM, 2),
+    mountTiltDeg: mount.tiltDeg,
+    facing: mount.tiltDeg > 0 ? mount.facing : null,
+    orientation: panelOrientationOf(shape, options.remount),
+    surfaceTiltDeg: round(pose.tiltDeg),
+    surfaceAzimuthDeg: round(pose.azimuthDeg, 0),
+    hidden: Boolean(shape.hidden),
   };
 }

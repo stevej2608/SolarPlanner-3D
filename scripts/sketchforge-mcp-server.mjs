@@ -348,6 +348,115 @@ const solarTools = [
 ];
 tools.push(...solarTools);
 
+const panelTypeFields = {
+  name: { type: "string" },
+  wattsPeak: { type: "number", description: "Rated power at STC, W (10–1500)." },
+  efficiency: { type: "number", description: "Module efficiency: a fraction (0.21) or a percent (21)." },
+  widthM: { type: "number", description: "Module width, metres: the short side in portrait." },
+  heightM: { type: "number", description: "Module height, metres: the long side in portrait." },
+  tempCoefficientPctPerC: { type: "number", description: "Power temperature coefficient, %/°C (about −0.3 for silicon)." },
+  colour: { type: "string", description: "#rrggbb, for drawing placed panels." },
+};
+const panelTargetFields = {
+  ids: { type: "array", items: { type: "string" }, description: "Panel ids from solar_list_panels." },
+  face: { ...faceRefSchema, description: "Instead of ids: every panel on this face." },
+  all: { type: "boolean", description: "Instead of ids: every placed panel." },
+  inputsKey: inputsKeySchema,
+};
+const requiredInputsKey = { type: "string", description: "Required: the inputsKey from solar_analyse or solar_list_faces. The call is refused if the model, site or climate changed since." };
+
+// Panel library and placing (session 10b).
+const panelTools = [
+  {
+    name: "solar_list_panel_types",
+    description: "The panel type library: built-in (read-only) and the project's own types, with power, efficiency, size in metres, temperature coefficient, colour, how many placed panels use each, and any figures that don't add up. Needs solar mode.",
+    inputSchema: withEditor(),
+  },
+  {
+    name: "solar_create_panel_type",
+    description: "Add a panel type to the project. Fields you leave out are copied from basedOn (default: the first built-in). Saved in the project.",
+    inputSchema: withEditor({ ...panelTypeFields, basedOn: { type: "string", description: "Panel type id to start from." } }, ["name"]),
+  },
+  {
+    name: "solar_clone_panel_type",
+    description: "Copy a panel type (built-in or not) as a new editable type named \"<name> (copy)\", optionally changing fields at once.",
+    inputSchema: withEditor({ id: { type: "string" }, ...panelTypeFields }, ["id"]),
+  },
+  {
+    name: "solar_edit_panel_type",
+    description: "Change one of the project's own panel types (built-ins are read-only). Every placed panel of that type is resized and recoloured to match.",
+    inputSchema: withEditor({ id: { type: "string" }, ...panelTypeFields }, ["id"]),
+  },
+  {
+    name: "solar_delete_panel_type",
+    description: "Delete one of the project's own panel types. If placed panels use it, give replacementId and they are switched to that type.",
+    inputSchema: withEditor({ id: { type: "string" }, replacementId: { type: "string" } }, ["id"]),
+  },
+  {
+    name: "solar_get_placement",
+    description: "The settings the next placed panels get: panel type, portrait/landscape, edge setback (m), tilt-frame angle (0 = flush), which way a tilted frame faces, and the row gap (m, null = automatic from the winter sun).",
+    inputSchema: withEditor(),
+  },
+  {
+    name: "solar_set_placement",
+    description: "Change the placement settings (saved in the project): panelTypeId, orientation (portrait/landscape), setbackM (0–2), tiltDeg (0–60, 0 = flush with the roof), facing (downslope/upslope/east/west; on a flat roof downslope means toward the equator), rowGapM (0–20, or null for automatic).",
+    inputSchema: withEditor({
+      panelTypeId: { type: "string" },
+      orientation: { type: "string", enum: ["portrait", "landscape"] },
+      setbackM: { type: "number" },
+      tiltDeg: { type: "number" },
+      facing: { type: "string", enum: ["downslope", "upslope", "east", "west"] },
+      rowGapM: { anyOf: [{ type: "number" }, { type: "null" }, { type: "string", enum: ["auto"] }] },
+    }),
+  },
+  {
+    name: "solar_face_layout",
+    description: "A roof face's own coordinates for placing panels: u (level, along the contour) and v (up the slope), in metres from the face centroid, with each axis's compass bearing and extent, the footprint of the next panel with the current placement settings, and the panels already on it (centre and size in u/v).",
+    inputSchema: withEditor({ face: faceRefSchema, inputsKey: inputsKeySchema }, ["face"]),
+  },
+  {
+    name: "solar_fill_face",
+    description: "Fill a roof face with as many panels as fit (current placement settings), or only the rectangle region {u0M, v0M, u1M, v1M} in the face's u/v metres (see solar_face_layout). Skips spots already taken. The face must be ticked for panels. One undo step.",
+    inputSchema: withEditor({
+      face: faceRefSchema,
+      inputsKey: requiredInputsKey,
+      region: {
+        type: "object",
+        properties: { u0M: { type: "number" }, v0M: { type: "number" }, u1M: { type: "number" }, v1M: { type: "number" } },
+        required: ["u0M", "v0M", "u1M", "v1M"],
+      },
+    }, ["face", "inputsKey"]),
+  },
+  {
+    name: "solar_place_panel",
+    description: "Place one panel (current placement settings) centred at uM, vM: metres from the face centroid along the face's u and v (see solar_face_layout). Refused if it would cross the edge setback or touch another panel. One undo step.",
+    inputSchema: withEditor({ face: faceRefSchema, inputsKey: requiredInputsKey, uM: { type: "number" }, vM: { type: "number" } }, ["face", "inputsKey", "uM", "vM"]),
+  },
+  {
+    name: "solar_list_panels",
+    description: "Placed panels: id, type, kWp, face and centre (u/v metres on it), tilt-frame angle and facing, portrait/landscape, and the angle of the panel's surface (tilt, azimuth clockwise from true north). Optionally only some ids or one face.",
+    inputSchema: withEditor({ ids: panelTargetFields.ids, face: faceRefSchema, inputsKey: inputsKeySchema }),
+  },
+  {
+    name: "solar_update_panels",
+    description: "Re-mount placed panels (by ids, face or all): another panelTypeId, tiltDeg (0 = flush), facing, or orientation. Each keeps its place on the roof. One undo step.",
+    inputSchema: withEditor({
+      ...panelTargetFields,
+      panelTypeId: { type: "string" },
+      tiltDeg: { type: "number" },
+      facing: { type: "string", enum: ["downslope", "upslope", "east", "west"] },
+      orientation: { type: "string", enum: ["portrait", "landscape"] },
+    }),
+  },
+  {
+    name: "solar_remove_panels",
+    description: "Remove placed panels by ids, every panel on a face, or all. One undo step.",
+    inputSchema: withEditor(panelTargetFields),
+  },
+];
+solarTools.push(...panelTools);
+tools.push(...panelTools);
+
 /** Default wait per solar tool, ms. The analysis runs in a worker and can be slow on big models. */
 const solarTimeouts = {
   solar_open: 30000,
@@ -356,6 +465,12 @@ const solarTimeouts = {
   solar_analyse: 150000,
   solar_get_yield: 45000,
   solar_export_csv: 45000,
+  solar_fill_face: 30000,
+  solar_place_panel: 30000,
+  solar_update_panels: 30000,
+  solar_remove_panels: 30000,
+  solar_delete_panel_type: 30000,
+  solar_edit_panel_type: 30000,
 };
 
 function bridgeUrl() {
