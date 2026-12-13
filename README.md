@@ -135,7 +135,7 @@ On Windows, you can open PowerShell in the folder by opening the folder, clickin
 
 ## Desktop App (macOS, Windows, Linux)
 
-The desktop app is built by the **Desktop Release** workflow and published on this repository's [Releases page](https://github.com/stevej2608/SolarPlanner-3D/releases). No release has been published yet; until one is, use Docker or local development.
+The desktop app is built by the **Desktop Release** workflow and published on this repository's [Releases page](https://github.com/stevej2608/SolarPlanner-3D/releases). Download the [latest release](https://github.com/stevej2608/SolarPlanner-3D/releases/latest) for your system.
 
 Releases have macOS DMG files for Intel (`x64`) and Apple Silicon (`arm64`) Macs, a Windows installer (`SolarPlanner-Setup-<version>-x64.exe`) and a Linux AppImage. On a Mac, choose the file that matches your Mac, then:
 
