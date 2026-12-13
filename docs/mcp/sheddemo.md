@@ -1,6 +1,6 @@
 # Shed demo: a solar array planned entirely over MCP
 
-This walk-through drives the solar planner from an MCP client, with no clicks in the app. It draws a 6 m × 3 m shed, fills the roof with panels, moves the sun round it to show the shadows, reads the yield and then tests tilt frames. Run on 2026-12-13 against the dev server on port 3100, in a new unsaved editor tab (editor 24118).
+This walk-through drives the solar planner from an MCP client, with no clicks in the app. It draws a 6 m × 3 m shed, fills the roof with panels, moves the sun round it to show the shadows, reads the yield and then tests tilt frames. Run on 2026-12-13 against the dev server on port 3100, in a new editor tab (editor 24118). The finished project is [sheddemo/shed.skf](sheddemo/shed.skf).
 
 **Result:** 6 × 400 W panels (2.4 kWp) make **2,105 kWh a year** lying flat, or **2,250 kWh a year** on 15° south-facing frames (+6.9%).
 
@@ -119,4 +119,4 @@ A 35° array with the rows properly spaced would fit only one row of 3 panels on
 
 - With the MCP tools alone, an agent can go from an empty scene to a costed layout: draw, analyse, place panels, read the yield and tune the angle.
 - `solar_best_angle` gives the best angle for a single panel. When you re-mount panels in place, check the result with `solar_get_yield`, because rows that are close together shade each other.
-- The demo project was never saved. Repeat the calls above to rebuild it.
+- The finished project, with the panels on 15° frames, is saved as [sheddemo/shed.skf](sheddemo/shed.skf). To open it, go to the dashboard and choose **Import** → **Open SketchForge Project**. Run `solar_analyse` again (or open solar mode) to get the figures back.
