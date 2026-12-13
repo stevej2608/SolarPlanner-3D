@@ -162,9 +162,47 @@ This is the first visible milestone and matches the SunTrace viewer.
 > - **Lib file:** `lib/solar/panelTypes.ts` holds pure functions for clone, rename, validate and in-use checks, with unit tests.
 > - The phase M mock-up already includes this library UI, working on fake data.
 
-### 6. Later
-- MCP tools such as `solar_analyse`
-- Inverter and string modelling
+### 6. MCP solar tools, then later work
+
+#### 6a. MCP solar tools (design agreed 2026-12-13)
+
+**What exists.** The MCP bridge came over from SketchForge: `scripts/sketchforge-mcp-server.mjs` (stdio, run with `npm run mcp:sketchforge`) → `/api/sketchforge-mcp` relay (`lib/sketchforgeMcpStore.ts`) → each open editor tab long-polls and runs `executeMcpCommand` in `SketchForgeEditor.tsx`. It has 17 general CAD tools (read scene, create/update/align/group/cut/edges/capture image). All were tested live on 2026-12-13 and work. Two bugs were fixed in `62a1579`: `inspect_errors` always returned `null`, and fillet/chamfer failed on any sketch extrusion that had been moved (the stored BREP was restored with `generalTransform`; it now uses the rigid `applyCadTransform`).
+
+Things to know about the existing bridge:
+- **Dev only.** Both the relay and the editor's poll loop switch off when `NODE_ENV === "production"`, so the desktop app and the Cloudflare site can't be driven.
+- **No solar awareness.** `read_scene` returns the workspace (site, climate, saved analysis, placement settings), but `mcpShapeSummary` drops `solarPanel`, so panels look like plain boxes.
+- **Bare model units.** Results carry no unit; at 1:100 a model mm is 0.1 m (`metresPerModelUnit`). +Z is the model's front; true north is −Z turned by `site.northAngleDeg`.
+- **Rotation is baked.** `update_object` with a rotation turns the shape into a mesh, reports rotation 0 and the bounding-box size.
+- **Testing without a client.** A small stdio client that spawns the server and sends JSON-RPC lines is enough; `curl` straight to the relay also works (`{"type":"command","editorNumber":…,"action":…,"params":{}}`).
+
+**Tools.** Prefix `solar_`. They speak metres, degrees, compass bearings (clockwise from true north) and kWh, and say so in their results.
+
+| Group | Tools | Wraps |
+|---|---|---|
+| Site and climate | `solar_get_site`, `solar_set_site` (lat, long, time zone, north angle); `solar_get_climate` (monthly GHI, temperature, source); `solar_load_climate` (refetch, or CSV text) | `site.ts`, `climate.ts`, SolarMode `loadClimate` |
+| Sun and view | `solar_open`, `solar_close`; `solar_set_time` (month, hour; drives the viewport's shadows); `solar_sun_position` (alt/az, sunrise/sunset for a date and time) | `sunView.ts`; `capture_image` already shows the sun, heat map and compass |
+| Roof analysis | `solar_analyse`; `solar_list_faces` (id, name, tilt, azimuth, m², annual kWh/m², shade loss %, enabled); `solar_update_face` (rename, tick/untick); `solar_face_monthly` | SolarMode `analyse`, `useSolarShading`, `surfaces.ts` |
+| Panel library | `solar_list_panel_types`; `solar_create_panel_type`, `clone`, `edit`, `delete` | `panelTypes.ts` |
+| Placing panels | `solar_get_placement`, `solar_set_placement` (type, orientation, setback, tilt, facing, row gap); `solar_fill_face` (face, optional region); `solar_place_panel` (face + point); `solar_list_panels`; `solar_update_panels` (retype, tilt, facing); `solar_remove_panels` | `panelLayout.ts` (`fillRegion`, `panelAt`), `panelMount.ts`, SolarMode `addPanels`/`removePanels`/`retypePanels` |
+| Yield | `solar_get_yield` (annual + monthly per group; per panel on request); `solar_export_csv` (returns the CSV text) | `arrayYield`, `arrayYieldCsv` |
+| Best angle | `solar_best_angle` (face or flat ground; year/winter/summer/months; best, 3 % range, per month, morning/afternoon split, mount options) | `bestAngle.ts`, `useSolarBestAngle` |
+| Later | `solar_add_obstacle` (tree, fence, chimney: needs session 9); strings and inverters (6b) | – |
+
+**Problems to solve, in order of size.**
+1. **Solar state lives in `SolarMode`, not the editor.** The analysis result, placement and best angle exist only while solar mode is open, and `executeMcpCommand` can't reach them. Add one `// SOLAR:` hook: `SolarMode` registers a `solar_*` command handler (a ref the editor holds), and the editor forwards any `solar_*` action to it. Tools that need the analysis either open solar mode first (`solar_open`) or fail with a clear "open solar mode" error. Pure reads (site, sun position) can run without it.
+2. **Long jobs.** Shading and best-angle runs happen in workers and can take many seconds on a real house; the server's default command timeout is 15 s and the relay has its own limits. Give these tools long timeouts (60–120 s) and await the worker; if that proves fragile, split them into start + status. Only one solar job at a time; a second call says it's busy.
+3. **Faces have no stable id.** Faces come from the mesh and their order can change with the model; saved names and ticks are matched by tilt, direction and area. Give faces a session id from the current analysis, return the analysis `inputsKey` with every face list, and make face-taking tools refuse a stale key ("the model changed: run `solar_analyse`").
+4. **Panel placement is pointer-driven.** `panelPlacer.ts` works from clicks and drags. Pull a pure "place on face" function (face outline + spec + existing panels → new panel shapes) out of it for both the placer and `solar_fill_face`/`solar_place_panel` to call, with tests in `lib/solar/`.
+5. **Units and direction.** Convert at the tool boundary with `metresPerModelUnit`; tool descriptions state the axis and bearing conventions.
+6. **Result size.** Heat-map cells and per-panel monthly figures can be large: summaries by default, detail only on request.
+7. **Dev only.** Decide separately whether the desktop app should expose MCP (it needs a local-only, opt-in switch, not just removing the `NODE_ENV` check).
+8. **Concurrent edits.** Use the existing "the scene changed, run again" check (fingerprint before/after) for anything that edits shapes, and make each tool one undo step.
+9. **Climate needs the network.** Offline it falls back to clear-sky; report the source in every result that uses climate.
+
+Also add `solarPanel` (type, tilt, facing) to `mcpShapeSummary`, rename the server's MCP name/prefix only if we want to (tool prefixes still say `sketchforge_`), and extend `docs/skills/sketchforge-mcp-skill/SKILL.md` and `docs/mcp/` with the solar tools.
+
+#### 6b. Later
+- Inverter and string modelling (`ArrayYield.groups` is already per face/orientation)
 - Seasonal trees: deciduous canopies that cast lighter shadows in winter
 
 ## Pre-checks (done 2026-12-11)
@@ -205,6 +243,10 @@ Run each row as a **fresh session**. Each one starts with only `CLAUDE.md` loade
 | 9d | Best angle | "Do phase 5, best angle with shading (session 9d)" | 6, 9c | Done. `@/lib/solar/bestAngle`: `measureExposure(scene, points, months, north)` traces sun visibility per sample and open sky per direction from a few points (selected panels, or ≤64 cells of the selected face); `sweepAngles` → `AngleGrid` (tilt 0–90 × azimuth 0–355, 5° steps, kWh/m² per month, isotropic sky like `shading.ts`); `angleReport` = best for chosen months, 3 % region, per-month best, morning/afternoon split, flat/current, best `mountOptions` on the face. Worker `solarBestAngle.worker.ts` + `useSolarBestAngle`; sidebar "Best angle" section (`BestAngleSection.tsx`, sky-dome chart). Not yet: `arrayYield` still scales by the flat face's monthly shading ratio, so tilted panels' yield ignores which way they face the shade; plane-of-array kWh/m², not AC. |
 | 9e | Traced panel shading | "Do phase 5, traced panel shading (session 9e)" | 9c, 9d | Done. `panelYield.ts`: `panelSamplePoints(pose, mpu)` (centre + 4 points at ±30 % of each side on the panel's top, 5 cm up) and `tracedShadingFactors(scene, pose, months, north, mpu)` = per-month shaded ÷ unshaded on the panel's own plane via `measureExposure`/`planeExposure`; `arrayYield(..., { panelShading })` uses them, falling back to the face cells. SolarMode builds one `RayScene` per building version and caches factors per panel pose (~2 ms a panel). `ArrayYield.unshadedCount` added; off-face panels are now shaded too. Not yet: panels shading each other. |
 | 9f | Panel nudge on roof | – (done ad hoc) | 9c | Done. `moveShapesByKeyboard(shapes, ids, event, workplane, surfaceNormal?)` in `lib/keyboardMovement.ts` takes an optional `KeyboardSurfaceNormal`; the editor passes `panelNudgeNormal` (`panelLayout.ts`: `panelPose(shape).baseNormal` for solar panels, else null). The plan-view step is unchanged and elevation follows the plane (`dy = -(n.x·dx + n.z·dz) / n.y`); near-vertical normals (\|n.y\| < 0.1) and Ctrl/Cmd+arrow keep the plain move. Tests in `solarPanelMount.test.ts`. Not yet: a nudge doesn't stop at the face edge or re-mount the panel when it crosses a ridge onto another face. |
+| 10a | MCP solar bridge + read tools | "Do phase 6a, session 10a: solar MCP bridge and read tools" | 9b, 9e | Build problem 1 (SolarMode command handler via one `// SOLAR:` hook) and 2 (long timeouts, one job at a time), then site, climate, sun, `solar_open`/`close`/`set_time`, `solar_analyse`, `solar_list_faces`/`update_face`/`face_monthly`, `solar_get_yield`/`export_csv`, and `solarPanel` in `mcpShapeSummary`. Test live over stdio against Simple Solar. |
+| 10b | MCP panel tools | "Do phase 6a, session 10b: panel library and placement tools" | 10a | Problem 3 (face ids + stale `inputsKey`) and 4 (pure place-on-face function pulled out of `panelPlacer.ts`, with tests), then the panel library and placing tools. |
+| 10c | MCP best angle + docs | "Do phase 6a, session 10c: best angle tool and MCP docs" | 10a | `solar_best_angle`; update the MCP skill and `docs/mcp/`; decide (with the user) whether the desktop app gets an opt-in MCP switch. |
+| 10d | Strings, inverters, seasonal trees | "Do phase 6b" | 8, 9 | |
 | 11 | Duplicate + release 1.0.9+solar.3 | – (done ad hoc) | – | Done. Home project menu has Duplicate (`duplicateProject` in `app/page.tsx`): takes the cached or IndexedDB shapes, saves them under a new id with the project's workspace (site, climate, analysis, panel types), drops `sharedProject`, copies the server thumbnail. Release: tag `v1.0.9+solar.3` at `031f17e`, published with Windows, Linux and unsigned macOS (x64 + arm64) builds. `desktop-release.yml` now accepts `+build` versions, but `npm version` strips them, so packages are named `1.0.9` and `+solar.N` releases won't auto-update each other. Also fixed: arm64 Mac runner `macos-14` → `macos-15` (retired), build-mac heredoc terminator (broke every Mac build), 60 s limit on the Simple Solar traced-shading test (~18 s on the Intel runner). To release: bump `+solar.N` in package.json, package-lock, `SKF_CREATED_WITH_VERSION`, README badge, `code-layout.md` and CHANGELOG, then push a `v…` tag. |
 
 Tips for keeping token use low:
