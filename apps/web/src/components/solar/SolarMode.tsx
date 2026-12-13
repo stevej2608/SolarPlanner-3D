@@ -687,10 +687,13 @@ export function SolarMode({ workspace, shapes, selectedIds, onSiteChange, onPane
   const bestAngle = useSolarBestAngle();
   const [angleSeason, setAngleSeason] = useState<Season>("year");
   const [angleCustomMonths, setAngleCustomMonths] = useState<number[]>(() => seasonMonths("winter", latitude));
-  const angleTarget = useMemo<BestAngleTarget | null>(() => {
+  // The target for some panels (when any are given) or else a roof face: the selection's in the
+  // sidebar, any panels or face for the MCP tool.
+  const angleTargetFor = useCallback(
+    (choice: { panelIds?: ReadonlySet<string>; faceIndex?: number; selected?: boolean }): BestAngleTarget | null => {
     const lift = ANGLE_POINT_LIFT_M / metresPerUnit;
     const base = `${sceneVersionNumber}|${latitude},${longitude},${site.northAngleDeg}|${metresPerUnit}`;
-    const ids = new Set(selectedPanels.map((shape) => shape.id));
+    const ids = choice.panelIds ?? new Set<string>();
     const poses = panels.filter((panel) => ids.has(panel.id));
     if (poses.length) {
       const first = poses[0];
@@ -699,13 +702,14 @@ export function SolarMode({ workspace, shapes, selectedIds, onSiteChange, onPane
       return {
         key: `panels:${points.map((point) => point.map((v) => v.toFixed(2)).join(",")).join(";")}|${base}`,
         kind: "panels",
-        label: `${poses.length} selected panel${poses.length === 1 ? "" : "s"}`,
+        label: `${poses.length}${choice.selected ? " selected" : ""} panel${poses.length === 1 ? "" : "s"}`,
         faceIndex: panelFaceIndex(first, faces, maxPanelHeight),
         current: sameAngle ? { tiltDeg: first.tiltDeg, azimuthDeg: first.tiltDeg < 0.5 ? 180 : first.azimuthDeg } : null,
         points,
       };
     }
-    const face = result && selectedFaceIndex >= 0 ? result.faces[selectedFaceIndex] : null;
+    const faceIndex = choice.faceIndex ?? -1;
+    const face = result && faceIndex >= 0 ? result.faces[faceIndex] : null;
     if (!face) return null;
     const { grid } = face;
     const inside: number[] = [];
@@ -717,17 +721,23 @@ export function SolarMode({ workspace, shapes, selectedIds, onSiteChange, onPane
     return {
       key: `face:${face.face.id}|${base}`,
       kind: "face",
-      label: surfaces[selectedFaceIndex]?.name ?? `Face ${selectedFaceIndex + 1}`,
-      faceIndex: selectedFaceIndex,
+      label: surfaces[faceIndex]?.name ?? `Face ${faceIndex + 1}`,
+      faceIndex,
       current: { tiltDeg: face.face.tiltDeg, azimuthDeg: face.face.azimuthDeg },
       points,
     };
-  }, [selectedPanels, panels, faces, maxPanelHeight, result, selectedFaceIndex, surfaces, metresPerUnit, sceneVersionNumber, latitude, longitude, site.northAngleDeg]);
+    },
+    [panels, faces, maxPanelHeight, result, surfaces, metresPerUnit, sceneVersionNumber, latitude, longitude, site.northAngleDeg],
+  );
+  const angleTarget = useMemo(
+    () => angleTargetFor({ panelIds: new Set(selectedPanels.map((shape) => shape.id)), faceIndex: selectedFaceIndex, selected: true }),
+    [angleTargetFor, selectedPanels, selectedFaceIndex],
+  );
 
-  const runBestAngle = useCallback(async () => {
-    if (!angleTarget) return;
+  const runBestAngle = useCallback(async (target: BestAngleTarget | null = angleTarget) => {
+    if (!target) return;
     const { climate: angleClimate } = await loadClimate();
-    bestAngle.run({ target: angleTarget, positions: scenePositions(shapes), climate: angleClimate, stepMinutes: SUN_STEP_MINUTES, northAngleDeg: site.northAngleDeg });
+    bestAngle.run({ target, positions: scenePositions(shapes), climate: angleClimate, stepMinutes: SUN_STEP_MINUTES, northAngleDeg: site.northAngleDeg });
   }, [angleTarget, loadClimate, bestAngle, shapes, site.northAngleDeg]);
 
   const angleRun = bestAngle.state.status === "done" ? bestAngle.state.run : null;
@@ -876,6 +886,9 @@ export function SolarMode({ workspace, shapes, selectedIds, onSiteChange, onPane
     retypePanels,
     newPanelId,
     remountContext,
+    angleTargetFor,
+    runBestAngle,
+    bestAngle: bestAngle.state,
     yieldResult,
     faceNames,
     panelTypes,

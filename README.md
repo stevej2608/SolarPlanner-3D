@@ -485,7 +485,9 @@ The application exposes a **Source** link in the dashboard, which points to this
 
 ## MCP Server
 
-The app includes SketchForge's local MCP server for AI clients that support MCP tools. It lets an agent inspect and control a live local editor tab: list open editors, read the scene, create, update and select objects, group, cut and separate parts, list CAD edge ids, apply chamfer or fillet, inspect errors, and capture viewport images. Solar tools are not part of it yet.
+The app includes SketchForge's local MCP server for AI clients that support MCP tools. It lets an agent inspect and control a live local editor tab: list open editors, read the scene, create, update and select objects, group, cut and separate parts, list CAD edge ids, apply chamfer or fillet, inspect errors, and capture viewport images.
+
+It also has 28 `solar_*` tools for the solar planner: site and north angle, sun position, climate, roof shading analysis, panel types, placing and re-mounting panels, yield, CSV export and the best panel angle. They use metres, compass bearings and kWh. See [`docs/mcp/solar-tools.md`](docs/mcp/solar-tools.md).
 
 This is for local development only. The MCP route is disabled in production builds and in Docker or static hosting.
 
@@ -554,4 +556,10 @@ After restarting Claude Desktop, ask:
 Use the solarplanner MCP tools to list open editors, inspect the scene, and modify the selected object.
 ```
 
-The main tool names are `sketchforge_list_editors`, `sketchforge_read_scene`, `sketchforge_list_objects`, `sketchforge_create_shape`, `sketchforge_update_object`, `sketchforge_list_edges`, `sketchforge_apply_edge_treatment`, and `sketchforge_capture_image`.
+or, for the solar planner:
+
+```text
+Use the solarplanner MCP tools to analyse the roof in my open project, fill the best south-facing face with panels, and tell me the yearly yield.
+```
+
+The main tool names are `sketchforge_list_editors`, `sketchforge_read_scene`, `sketchforge_list_objects`, `sketchforge_create_shape`, `sketchforge_update_object`, `sketchforge_list_edges`, `sketchforge_apply_edge_treatment`, and `sketchforge_capture_image`. The solar tools start with `solar_open`, `solar_analyse`, `solar_fill_face`, `solar_get_yield` and `solar_best_angle`.

@@ -26,7 +26,7 @@ Tick a box when its session is done and committed. Session numbers match the "Se
 - [x] 9f. Phase 5: arrow keys nudge panels along their roof slope
 - [x] 10a. Phase 6a: solar MCP bridge (SolarMode command handler) + site, climate, sun, analysis and yield tools
 - [x] 10b. Phase 6a: MCP panel library and placement tools (pure place-on-face function)
-- [ ] 10c. Phase 6a: MCP best angle tool + MCP docs/skill
+- [x] 10c. Phase 6a: MCP best angle tool + MCP docs/skill
 - [ ] 10d. Phase 6b (later): inverter/strings, seasonal trees
 - [x] 11. Dashboard Duplicate, and release 1.0.9+solar.3 (desktop release workflow fixed)
 

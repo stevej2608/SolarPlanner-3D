@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased (solar fork)
+
+- The local MCP server can now drive the solar planner, with 28 `solar_*` tools. They cover site and north angle, sun position and time, climate, the roof analysis, face names and ticks, panel types, placement settings, filling a face or placing single panels, re-mounting and removing panels, yield, CSV export and the best angle. They use metres, compass bearings and kWh. See `docs/mcp/solar-tools.md`. Like the rest of the bridge, it works in development mode only.
+- `sketchforge_list_objects` and `sketchforge_read_scene` now say which shapes are solar panels, with their type, tilt and facing.
+
 ## 1.0.9+solar.5 (solar fork)
 
 - Panels now shade each other in the yield: a panel in another panel's shadow loses output. Before, only the building could shade a panel.

@@ -180,7 +180,7 @@ thumbnails, updates and the MCP relay.
 ## docs/ and .github/
 
 - `docs/SKF_PROJECT_FORMAT.md` — `.skf` package spec; `docs/CHANGELOG.md`.
-- `docs/mcp/` — example Claude Desktop / Codex MCP configs; `docs/skills/sketchforge-mcp-skill/` — agent skill for driving the editor.
+- `docs/mcp/` — example Claude Desktop / Codex MCP configs and `solar-tools.md` (the `solar_*` tool reference); `docs/skills/sketchforge-mcp-skill/` — agent skill for driving the editor.
 - `.github/workflows/`: `ci.yml` (typecheck + unit tests), `desktop-release.yml` (uses `.github/actions/build-{mac,win32,linux}`), `docker.yml` (image publish), `cloudflare-deploy.yml` (static export → Cloudflare Workers).
 
 ---

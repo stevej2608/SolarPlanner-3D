@@ -4,6 +4,7 @@
 // `components/solar/solarMcp.ts` call these.
 
 import type { MonthlyClimate } from "./climate";
+import { seasonMonths, type AngleReport, type Season } from "./bestAngle";
 import { DAYS_IN_MONTH } from "./climate";
 import type { ArrayYield } from "./panelYield";
 import { panelPose, type PanelOrientation } from "./panelLayout";
@@ -420,5 +421,79 @@ export function panelView(
     surfaceTiltDeg: round(pose.tiltDeg),
     surfaceAzimuthDeg: round(pose.azimuthDeg, 0),
     hidden: Boolean(shape.hidden),
+  };
+}
+
+// ---------------------------------------------------------------- best angle
+
+/** Months to optimise for: `months` (1–12 or names) or `season` (year, winter, summer). 0-based out. */
+export function mcpChosenMonths(params: Record<string, unknown>, latitude: number): { months: number[]; season: Season } {
+  if (params.months !== undefined) {
+    if (!Array.isArray(params.months) || params.months.length === 0) throw new SolarMcpError("months must be a list of months, 1–12 or names");
+    const months = params.months.map((value) => mcpMonthArg({ month: value })!);
+    return { months: [...new Set(months)].sort((a, b) => a - b), season: "custom" };
+  }
+  const season = mcpStringArg(params, "season") ?? "year";
+  if (season !== "year" && season !== "winter" && season !== "summer") throw new SolarMcpError("season must be year, winter or summer (or give months)");
+  return { months: seasonMonths(season, latitude), season };
+}
+
+export function bestAngleView(
+  report: AngleReport,
+  target: { kind: "face" | "panels"; label: string; faceId: string | null; season: Season },
+) {
+  const plane = (value: { tiltDeg: number; azimuthDeg: number }) => ({
+    tiltDeg: round(value.tiltDeg),
+    azimuthDeg: round(value.azimuthDeg, 0),
+    compass: value.tiltDeg < 3 ? "flat" : compassPoint(value.azimuthDeg),
+  });
+  const pct = (part: number, whole: number) => (whole > 0 ? round((part / whole) * 100) : 0);
+  const { split } = report;
+  return {
+    units: {
+      irradiation: "kWh/m² reaching the panel plane (before panel efficiency), with shading traced from the target",
+      angles: "tilt from horizontal; azimuth clockwise from true north",
+    },
+    target: { kind: target.kind, label: target.label, faceId: target.faceId },
+    season: target.season,
+    months: report.months.map((m) => MONTH_NAMES[m]),
+    best: { ...plane(report.best), kwhM2: round(report.best.kwhM2, 0), annualKwhM2: round(report.best.annualKwhM2, 0) },
+    bestForYear: { ...plane(report.bestYear), kwhM2: round(report.bestYear.kwhM2, 0) },
+    within3Pct: {
+      tiltDeg: [report.near.tiltMin, report.near.tiltMax],
+      azimuthDeg: report.near.anyAzimuth ? "any" : [report.near.azimuthFrom, report.near.azimuthTo],
+      note: "Every angle in this range gives at least 97 % of the best over the chosen months.",
+    },
+    flat: { kwhM2: round(report.flat.kwhM2, 0), annualKwhM2: round(report.flat.annualKwhM2, 0) },
+    current: report.current
+      ? { ...plane(report.current), kwhM2: round(report.current.kwhM2, 0), annualKwhM2: round(report.current.annualKwhM2, 0), ofBestPct: pct(report.current.kwhM2, report.best.kwhM2) }
+      : null,
+    bestMount: report.mount
+      ? {
+          facing: report.mount.facing,
+          frameTiltDeg: report.mount.frameTiltDeg,
+          surface: plane(report.mount),
+          kwhM2: round(report.mount.kwhM2, 0),
+          annualKwhM2: round(report.mount.annualKwhM2, 0),
+          ofBestPct: pct(report.mount.kwhM2, report.best.kwhM2),
+          apply: "solar_update_panels with tiltDeg = frameTiltDeg and this facing, or solar_set_placement for new panels",
+        }
+      : null,
+    morningAfternoon: {
+      morningPct: pct(split.morning, split.morning + split.afternoon),
+      afternoonPct: pct(split.afternoon, split.morning + split.afternoon),
+      morningShadingLossPct: split.unshadedMorning > 0 ? round((1 - split.morning / split.unshadedMorning) * 100) : 0,
+      afternoonShadingLossPct: split.unshadedAfternoon > 0 ? round((1 - split.afternoon / split.unshadedAfternoon) * 100) : 0,
+      note: "Sun before and after solar noon, at the best angle over the chosen months.",
+    },
+    shadingLossPct: round((1 - report.openShare) * 100),
+    ...(target.season !== "year" ? { seasonGainPct: round(report.seasonGainPct), annualCostPct: round(report.annualCostPct) } : {}),
+    byMonth: report.byMonth.map((m) => ({
+      month: MONTH_NAMES[m.month],
+      best: plane(m),
+      bestKwhM2: round(m.kwhM2),
+      atChosenBestKwhM2: round(m.atChosenKwhM2),
+      flatKwhM2: round(m.flatKwhM2),
+    })),
   };
 }

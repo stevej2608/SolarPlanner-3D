@@ -14,10 +14,12 @@ import {
   SolarMcpError,
   checkInputsKey,
   climateView,
+  bestAngleView,
   faceMonthlyView,
   faceView,
   findFaceIndex,
   mcpBooleanArg,
+  mcpChosenMonths,
   mcpHourArg,
   mcpMonthArg,
   mcpNumberArg,
@@ -38,6 +40,10 @@ import type { AnalysedFace } from "@/lib/solar/panelYield";
 import type { PanelRect } from "@/lib/solar/panelLayout";
 import type { MountSpec, PanelPlacementSettings, RemountContext } from "@/lib/solar/panelMount";
 import { PANEL_ACTIONS } from "./solarMcpPanels";
+import type { BestAngleTarget, SolarBestAngleState } from "./useSolarBestAngle";
+import { angleReport, mountOptions } from "@/lib/solar/bestAngle";
+import { yearSkySamples } from "@/lib/solar/climate";
+import { PANEL_MOUNT_LIMITS } from "@/lib/solar/panelMount";
 import type { SolarShadingState } from "./useSolarShading";
 
 export type SolarMcpParams = Record<string, unknown>;
@@ -59,6 +65,8 @@ const OPEN_TIMEOUT_MS = 10_000;
 /** The MCP server waits 150 s for `solar_analyse`; give up a little before it does. */
 const ANALYSIS_TIMEOUT_MS = 140_000;
 const CLIMATE_TIMEOUT_MS = 25_000;
+/** The MCP server waits 150 s for `solar_best_angle` too. */
+const BEST_ANGLE_TIMEOUT_MS = 140_000;
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -187,6 +195,11 @@ export type SolarModeMcpApi = {
   retypePanels: (items: { id: string; panelTypeId: string }[]) => void;
   newPanelId: () => string;
   remountContext: RemountContext;
+  // Best angle (session 10c)
+  /** The best-angle target for some panels, or else a face (by index); null if there's nothing to aim at. */
+  angleTargetFor: (choice: { panelIds?: ReadonlySet<string>; faceIndex?: number }) => BestAngleTarget | null;
+  runBestAngle: (target: BestAngleTarget) => Promise<void>;
+  bestAngle: SolarBestAngleState;
   yieldResult: ArrayYield | null;
   faceNames: string[];
   panelTypes: PanelType[];
@@ -394,6 +407,68 @@ export function solarModeMcpHandler(get: () => SolarModeMcpApi, waitFor: RenderW
         const api = get();
         if (api.totalPanels === 0) throw new SolarMcpError("No panels placed yet, so there is no yield to export.");
         return { kind, fileName: "solar-yield.csv", csv: arrayYieldCsv(api.yieldResult!, api.faceNames, api.panelTypes) };
+      }
+
+      case "solar_best_angle": {
+        const api = get();
+        const { months, season } = mcpChosenMonths(params, api.site.latitude);
+        let target: BestAngleTarget | null;
+        if (params.panelIds !== undefined) {
+          const ids = params.panelIds;
+          if (!Array.isArray(ids) || ids.length === 0 || !ids.every((id) => typeof id === "string")) throw new SolarMcpError("panelIds must be a list of panel ids");
+          const known = new Set(api.panelShapes.filter((shape) => !shape.hidden).map((shape) => shape.id));
+          const missing = (ids as string[]).filter((id) => !known.has(id));
+          if (missing.length) throw new SolarMcpError(`Not visible placed panels: ${missing.join(", ")}`);
+          target = api.angleTargetFor({ panelIds: new Set(ids as string[]) });
+        } else if (params.face !== undefined) {
+          checkInputsKey(params.inputsKey, api.surfacesKey);
+          if (api.surfaces.length === 0) throw new SolarMcpError("No roof faces yet: call solar_analyse.");
+          target = api.angleTargetFor({ faceIndex: findFaceIndex(api.surfaces, params.face) });
+        } else {
+          throw new SolarMcpError("Give face (a roof face) or panelIds (placed panels).");
+        }
+        if (!target) throw new SolarMcpError("Nothing to aim at there: run solar_analyse first.");
+        const key = target.key;
+        const finished = (state: SolarBestAngleState) => state.status === "done" && state.run.target.key === key;
+        // Reuse a finished run for the same target and model; otherwise wait out any run, then start one.
+        if (!finished(api.bestAngle)) {
+          await waitFor(() => get().bestAngle.status !== "running", BEST_ANGLE_TIMEOUT_MS, "the best-angle run already going");
+          const before = get().bestAngle;
+          await get().runBestAngle(target);
+          await waitFor(
+            () => {
+              const state = get().bestAngle;
+              if (state === before) return false;
+              if (state.status === "error") throw new SolarMcpError(state.message);
+              return finished(state);
+            },
+            BEST_ANGLE_TIMEOUT_MS,
+            "the best-angle sweep",
+          );
+        }
+        const now = get();
+        const state = now.bestAngle;
+        if (state.status !== "done") throw new SolarMcpError("The best-angle run was cancelled.");
+        const { run } = state;
+        const face = run.target.faceIndex >= 0 ? now.faces[run.target.faceIndex] : undefined;
+        const report = angleReport({
+          exposure: run.exposure,
+          months: yearSkySamples(run.climate, { stepMinutes: run.stepMinutes }),
+          grid: run.grid,
+          chosen: months,
+          current: run.target.current,
+          mounts: face ? mountOptions(face.outline.frame, now.site.latitude, now.site.northAngleDeg, PANEL_MOUNT_LIMITS.tiltDeg.max, 5) : undefined,
+        });
+        return {
+          ...bestAngleView(report, {
+            kind: run.target.kind,
+            label: run.target.label,
+            faceId: run.target.faceIndex >= 0 ? now.surfaces[run.target.faceIndex]?.id ?? null : null,
+            season,
+          }),
+          climateSource: run.climate.source,
+          inputsKey: now.surfacesKey,
+        };
       }
 
       default: {

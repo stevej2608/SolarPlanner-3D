@@ -454,6 +454,18 @@ const panelTools = [
     inputSchema: withEditor(panelTargetFields),
   },
 ];
+// Best angle (session 10c).
+panelTools.push({
+  name: "solar_best_angle",
+  description: "Best panel angle for a roof face or some placed panels, with the house's shading traced from there: sweeps every tilt (0–90°) and azimuth (5° steps) and reports the best, the range within 3 % of it, flat and the present angle for comparison, the best tilt frame you can actually build on that face (facing + frame tilt), the morning/afternoon split and the best per month. Optimise for the year, winter, summer, or a list of months. Takes a few seconds; a repeat call for the same target reuses the run. Needs solar mode (and solar_analyse for a face).",
+  inputSchema: withEditor({
+    face: faceRefSchema,
+    panelIds: { type: "array", items: { type: "string" }, description: "Instead of face: placed panel ids (from solar_list_panels)." },
+    season: { type: "string", enum: ["year", "winter", "summer"], description: "Default year. Winter = Nov–Feb in the northern hemisphere." },
+    months: { type: "array", items: monthSchema, description: "Instead of season: the months to optimise for." },
+    inputsKey: inputsKeySchema,
+  }),
+});
 solarTools.push(...panelTools);
 tools.push(...panelTools);
 
@@ -463,6 +475,7 @@ const solarTimeouts = {
   solar_get_climate: 30000,
   solar_load_climate: 30000,
   solar_analyse: 150000,
+  solar_best_angle: 150000,
   solar_get_yield: 45000,
   solar_export_csv: 45000,
   solar_fill_face: 30000,

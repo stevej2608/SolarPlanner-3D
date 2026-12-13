@@ -1,6 +1,6 @@
 ---
 name: sketchforge-mcp-skill
-description: Control a live local SketchForge editor through its MCP server. Use when Codex needs to list currently open SketchForge editor tabs, target a tab by editorNumber/projectName, read the current scene, list or select objects, create boxes/cubes/cylinders/sketch extrusions, update dimensions/position/rotation, align objects, group/ungroup/cut/separate parts, list exact CAD edge ids, apply chamfer/fillet to specific edges, inspect editor errors, or capture viewport images from view-cube angles.
+description: Control a live local SketchForge editor through its MCP server. Use when Codex needs to list currently open SketchForge editor tabs, target a tab by editorNumber/projectName, read the current scene, list or select objects, create boxes/cubes/cylinders/sketch extrusions, update dimensions/position/rotation, align objects, group/ungroup/cut/separate parts, list exact CAD edge ids, apply chamfer/fillet to specific edges, inspect editor errors, or capture viewport images from view-cube angles. Also drives the solar planner (solar_* tools): site and north angle, sun position, climate, roof shading analysis, panel types, placing and re-mounting panels, yield and the best panel angle.
 ---
 
 # SketchForge MCP
@@ -86,6 +86,31 @@ Use `sketchforge_capture_image` for viewport PNGs. `face` can be `current`, `hom
 After creating or heavily modifying an object, use vision when available. Capture at least one useful viewport image with `sketchforge_capture_image`; for 3D geometry, prefer `home` plus any needed orthographic-style faces such as `top`, `front`, or `right`. Inspect the rendered result against the user's requirements before saying the task is done.
 
 Do not rely only on numeric scene data when the user asked for a physical object. Use numeric checks for dimensions and visual checks for whether the model reads correctly.
+
+## Solar Planner
+
+The `solar_*` tools drive the solar planner in the same editor tab. Full reference: `docs/mcp/solar-tools.md` in the repository.
+
+Conventions (every result also states its units):
+
+- Metres, m², degrees, kWh and kWh/m², never model units.
+- Azimuth is a compass bearing clockwise from true north (180 = south). Tilt is from horizontal.
+- `northAngleDeg` is the clockwise angle from the model's −Z (back) axis to true north.
+- Months are 1–12. Hours are the site's local clock time (`14.5` or `"14:30"`) on the 15th of the month.
+- Faces are `face-N` from the current analysis, with an `inputsKey`. `solar_fill_face` and `solar_place_panel` require that key. If the model, site or climate changed, run `solar_analyse` again and use the new ids.
+- Positions on a face are `uM`/`vM`: metres from the face centroid, u level along the slope, v up the slope. Call `solar_face_layout` for the bearings and extent before choosing points or a region.
+
+Workflow:
+
+1. `solar_open`. Most solar tools need solar mode. Site, sun position and saved climate also work closed.
+2. Check `solar_get_site`. Set latitude, longitude, time zone and north angle with `solar_set_site` if they're wrong; the figures depend on them.
+3. `solar_analyse` returns the roof faces. Untick faces that can't take panels with `solar_update_face`.
+4. `solar_set_placement` (type, portrait/landscape, setback, tilt frame, facing, row gap), then `solar_fill_face` or `solar_place_panel`.
+5. `solar_get_yield` for kWh, kWh/kWp and shading loss.
+6. `solar_best_angle` for a face or for some panels. Apply its `bestMount` with `solar_update_panels({ tiltDeg: frameTiltDeg, facing })` and compare the yield.
+7. `solar_set_time` plus `sketchforge_capture_image` to show shadows at a given time.
+
+Panel edits are one undo step each. Built-in panel types are read-only: clone one to change it. `solar_analyse` and `solar_best_angle` can take seconds on big models; they wait, and they reuse a result when nothing changed. Don't call them in a loop.
 
 ## Safety
 

@@ -21,7 +21,11 @@ import type { SolarShadingState } from "@/components/solar/useSolarShading";
 import { faceOutline, panelPose, poseRectOnFrame, type FaceFrame } from "@/lib/solar/panelLayout";
 import { DEFAULT_PANEL_PLACEMENT, mountSpec, normalizePanelPlacement } from "@/lib/solar/panelMount";
 import type { AnalysedFace } from "@/lib/solar/panelYield";
-import { mcpFacingArg, parsePanelTypePatch, parsePlacementPatch } from "@/lib/solar/mcpTools";
+import { mcpChosenMonths, mcpFacingArg, parsePanelTypePatch, parsePlacementPatch } from "@/lib/solar/mcpTools";
+import { measureExposure, sweepAngles } from "@/lib/solar/bestAngle";
+import { yearSkySamples } from "@/lib/solar/climate";
+import { buildRayScene } from "@/lib/solar/rayScene";
+import type { BestAngleTarget, SolarBestAngleState } from "@/components/solar/useSolarBestAngle";
 
 // A flat 10 m × 6 m roof, 1 model unit = 1 m, for the panel tools.
 const frame: FaceFrame = { origin: [0, 3, 0], u: [1, 0, 0], v: [0, 0, -1], normal: [0, 1, 0] };
@@ -280,6 +284,9 @@ describe("solar MCP bridge", () => {
       retypePanels: () => undefined,
       newPanelId: () => `panel-${++panelCounter}`,
       remountContext: { latitude: 51.5, northAngleDeg: 0, metresPerUnit: 1 },
+      angleTargetFor: () => null,
+      runBestAngle: async () => undefined,
+      bestAngle: { status: "idle" },
       ...initial,
     };
     return { handler: solarModeMcpHandler(() => api, waitFor), get: () => api, render };
@@ -379,5 +386,49 @@ describe("solar MCP bridge", () => {
     const deleted = (await fake.handler("solar_delete_panel_type", { id })) as { deleted: string };
     expect(deleted.deleted).toBe(id);
     expect(fake.get().panelTypes.some((type) => type.id === id)).toBe(false);
+  });
+
+  it("reads the months to optimise for", () => {
+    expect(mcpChosenMonths({}, 51.5)).toMatchObject({ season: "year", months: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11] });
+    expect(mcpChosenMonths({ season: "winter" }, 51.5)).toEqual({ season: "winter", months: [10, 11, 0, 1] });
+    expect(mcpChosenMonths({ season: "winter" }, -33.9).months).toEqual([4, 5, 6, 7]);
+    expect(mcpChosenMonths({ months: ["Jul", 6, 6] }, 51.5)).toEqual({ season: "custom", months: [5, 6] });
+    expect(() => mcpChosenMonths({ season: "spring" }, 51.5)).toThrow(/season/);
+  });
+
+  it("runs the best-angle sweep once per target and reports it per season", async () => {
+    const climate = clearSkyClimate(51.5072, -0.1276);
+    const samples = yearSkySamples(climate, { stepMinutes: 30 });
+    const exposure = measureExposure(buildRayScene(new Float32Array(0)), [[0, 3.1, 0]], samples, 0);
+    const grid = sweepAngles(exposure, samples, { tiltStepDeg: 5, azimuthStepDeg: 15 });
+    const target: BestAngleTarget = { key: "face:0|v1", kind: "face", label: "Roof 1", faceIndex: 0, current: { tiltDeg: 22, azimuthDeg: 180 }, points: [[0, 3.1, 0]] };
+    let runs = 0;
+    const fake = fakeSolarMode({ surfaces: [surface(0)], surfacesKey: "key-1", bestAngle: { status: "idle" } });
+    fake.get().angleTargetFor = (choice) => (choice.faceIndex === 0 ? target : null);
+    fake.get().runBestAngle = async (t) => {
+      runs += 1;
+      setTimeout(() => fake.render({ bestAngle: { status: "running" } }), 2);
+      setTimeout(() => fake.render({ bestAngle: { status: "done", run: { target: t, exposure, grid, climate, stepMinutes: 30 } } as SolarBestAngleState }), 10);
+    };
+    await expect(fake.handler("solar_best_angle", {})).rejects.toThrow(/face .* or panelIds/);
+    const year = (await fake.handler("solar_best_angle", { face: "face-0" })) as {
+      best: { tiltDeg: number; azimuthDeg: number; compass: string };
+      current: { ofBestPct: number };
+      bestMount: { facing: string; frameTiltDeg: number } | null;
+      byMonth: unknown[];
+      climateSource: string;
+    };
+    expect(year.best.compass).toBe("S");
+    expect(year.best.tiltDeg).toBeGreaterThan(25);
+    expect(year.best.tiltDeg).toBeLessThan(50);
+    expect(year.current.ofBestPct).toBeGreaterThan(90);
+    expect(year.bestMount?.facing).toBeTruthy();
+    expect(year.byMonth).toHaveLength(12);
+    expect(year.climateSource).toBe("clear-sky");
+    const winter = (await fake.handler("solar_best_angle", { face: 0, season: "winter" })) as { best: { tiltDeg: number }; seasonGainPct: number; months: string[] };
+    expect(winter.months).toEqual(["Jan", "Feb", "Nov", "Dec"]);
+    expect(winter.best.tiltDeg).toBeGreaterThan(year.best.tiltDeg);
+    expect(winter.seasonGainPct).toBeGreaterThan(0);
+    expect(runs).toBe(1);
   });
 });
